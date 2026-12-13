@@ -16,5 +16,12 @@ enum class PatchTarget(
 		"v2RayTun", "com.v2raytun.android",
 		ReleaseSource.named("DigneZzZ/v2raytun") { it.endsWith(".apk", ignoreCase = true) },
 		"v2raytun-latest.apk"
+	),
+	INCY(
+		"INCY", "llc.itdev.incy",
+		ReleaseSource.tagged("INCY-DEV/incy-platforms", "android-") {
+			it.equals("Incy.apk", ignoreCase = true)
+		},
+		"incy-latest.apk"
 	)
 }

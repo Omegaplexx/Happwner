@@ -23,6 +23,9 @@ class FieldRow @JvmOverloads constructor(
 		field.allViews.filterIsInstance<EditText>().filter { it.isShown }.forEach { edit ->
 			box.set(0, 0, edit.width, edit.height)
 			offsetDescendantRectToMyCoords(edit, box)
+			// Descendant conversion subtracts the editor's own scroll as well. Its text can
+			// scroll to the cursor/IME, but the outlined box and its buttons must not move.
+			box.offset(edit.scrollX, edit.scrollY)
 			top = minOf(top, box.top)
 			bottom = maxOf(bottom, box.bottom)
 		}

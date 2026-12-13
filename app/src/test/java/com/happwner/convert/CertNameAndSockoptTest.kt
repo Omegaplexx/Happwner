@@ -120,7 +120,7 @@ class CertNameAndSockoptTest {
 		val singBoxNotes = singBoxNotesOf(cfg(sockopt = sockopt))
 		val mihomoNotes = mihomo(cfg(sockopt = sockopt)).notes
 		for (field in listOf("tcpNoDelay", "tcpUserTimeout", "tcpWindowClamp", "tcpMaxSeg",
-						 "V6Only", "penetrate", "happyEyeballs", "customSockopt")) {
+						"V6Only", "penetrate", "happyEyeballs", "customSockopt")) {
 			assertTrue("sing-box says nothing about $field", singBoxNotes.any { it.contains(field) })
 			assertTrue("mihomo says nothing about $field", mihomoNotes.any { it.contains(field) })
 		}

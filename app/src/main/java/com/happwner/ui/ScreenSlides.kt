@@ -103,20 +103,25 @@ fun slideSettingsIn(host: View, container: View) {
 	container.visibility = View.VISIBLE
 	container.bringToFront()
 
-	val mainAnim = host.animate()
-		.translationX(mainTarget)
-		.setDuration(duration)
-		.setInterpolator(materialSmooth)
-		.withLayer()
-	mainAnim.start()
+	// The first show must finish fragment layout and layer upload before the clock
+	// starts; otherwise those first expensive frames consume most of the short slide.
+	container.afterFirstFrame {
+		if (container.visibility != View.VISIBLE) return@afterFirstFrame
+		val mainAnim = host.animate()
+			.translationX(mainTarget)
+			.setDuration(duration)
+			.setInterpolator(materialSmooth)
+			.withLayer()
+		mainAnim.start()
 
-	val containerAnim = container.animate()
-		.translationX(0f)
-		.alpha(1f)
-		.setDuration(duration)
-		.setInterpolator(materialSmooth)
-		.withLayer()
-	containerAnim.start()
+		val containerAnim = container.animate()
+			.translationX(0f)
+			.alpha(1f)
+			.setDuration(duration)
+			.setInterpolator(materialSmooth)
+			.withLayer()
+		containerAnim.start()
+	}
 }
 
 fun slideSettingsOut(host: View, container: View, onEnd: () -> Unit) {

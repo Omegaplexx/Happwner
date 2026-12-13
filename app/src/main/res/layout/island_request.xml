@@ -19,10 +19,11 @@
 		android:paddingBottom="@dimen/spacing_small">
 
 		<LinearLayout
+			android:id="@+id/urlBlock"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:orientation="vertical"
-			android:layout_marginBottom="@dimen/island_margin_bottom">
+			android:layout_marginBottom="@dimen/spacing_small">
 
 			<com.happwner.ui.FieldRow
 				android:layout_width="match_parent"
@@ -95,6 +96,7 @@
 				android:id="@+id/identityHeader"
 				android:layout_width="match_parent"
 				android:layout_height="42dp"
+				android:layout_marginTop="2dp"
 				android:layout_marginBottom="@dimen/island_margin_bottom"
 				android:orientation="horizontal"
 				android:gravity="center_vertical"

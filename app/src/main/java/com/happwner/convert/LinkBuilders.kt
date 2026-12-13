@@ -580,6 +580,20 @@ internal object LinkBuilders {
 			val (obfsFromSettings, obfsPwFromSettings) = parsedObfsAnywhere(settings)
 			val obfsType = firstNonEmpty(obfsFromSettings, params.obfs)
 			val obfsPassword = firstNonEmpty(obfsPwFromSettings, params.obfsPassword)
+			val pins = pinList(hysteriaTls(settings, streamSettings).pin)
+			if (pins.size > 1) {
+				return refuse(notes, "hysteria2 URI has no representation for multiple TLS pins")
+			}
+			val udpMasks = streamSettings?.xObj("finalmask")?.xArr("udp")
+			if (udpMasks != null && udpMasks.length() > 1) {
+				return refuse(notes, "hysteria2 URI has no representation for multiple UDP masks")
+			}
+			val salamander = udpMasks?.optJSONObject(0)?.takeIf {
+				it.xStr("type").equals("salamander", ignoreCase = true)
+			}
+			if (salamander?.xObj("settings")?.xOpt("packetSize") != null) {
+				return refuse(notes, "hysteria2 URI cannot preserve salamander packetSize")
+			}
 			// A server answers only the obfuscation it runs, salamander or gecko; a node written
 			// with a third type connects to nothing, as the other passes also refuse it.
 			if (obfsType.isNotEmpty() && obfsType.lowercase() !in setOf("salamander", "gecko")) {

@@ -205,12 +205,9 @@ class SettingsDialogTest {
 		assertEquals("xposed", currentTag())
 		idle(400)
 		val before = sent().size
-		decor(dialog).findViewById<View>(R.id.itemShowDuplicates).performClick()
-		assertTrue(PrefsManager.getSafePrefs(activity).getBoolean(PrefsManager.PREF_SHOW_DUPLICATES, false))
-		assertEquals(1, settingsSent(before))
 		decor(dialog).findViewById<View>(R.id.itemInterceptLinks).performClick()
 		assertFalse(PrefsManager.isInterceptEnabled(activity))
-		assertEquals(2, settingsSent(before))
+		assertEquals(1, settingsSent(before))
 		assertEquals(false, sent().last().getBooleanExtra(PrefsManager.PREF_INTERCEPT_ENABLED, true))
 
 		val switch = decor(dialog).findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.switchRedirect)
@@ -218,7 +215,7 @@ class SettingsDialogTest {
 		decor(dialog).findViewById<View>(R.id.itemRedirect).performClick()
 		assertFalse(switch.isChecked)
 		assertFalse(PrefsManager.isRedirectIntentsEnabled(activity))
-		assertEquals(3, settingsSent(before))
+		assertEquals(2, settingsSent(before))
 		assertEquals(false, sent().last().getBooleanExtra(PrefsManager.PREF_REDIRECT_INTENTS, true))
 		decor(dialog).findViewById<View>(R.id.itemRedirect).performClick()
 		assertTrue(PrefsManager.isRedirectIntentsEnabled(activity))

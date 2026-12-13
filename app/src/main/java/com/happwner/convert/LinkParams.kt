@@ -150,8 +150,7 @@ internal object LinkParams {
 				reportExtraHeaders(httpUpgrade, "httpupgradeSettings", notes)
 			}
 			"xhttp" -> {
-				val xhttp = streamSettings.optJSONObject(
-					"xhttpSettings") ?: streamSettings.optJSONObject("splithttpSettings")
+				val xhttp = streamXhttp(streamSettings)
 				putIfNotEmpty(params, "path", xhttp?.optString("path"))
 				putIfNotEmpty(
 					params, "host", xhttp?.optString("host")?.takeIf { it.isNotEmpty() } ?: headerHost(xhttp)
@@ -159,7 +158,15 @@ internal object LinkParams {
 				putIfNotEmpty(params, "mode", xhttp?.optString("mode"))
 				// Everything else an XHTTP node carries travels as one JSON value, which is the
 				// shape the link format gives it.
-				val extra = xhttp?.optJSONObject("extra")?.takeIf { it.length() > 0 }
+				// Xray resolves extra first, with the outer transport fields winning. The URI
+				// has separate fields for those three, so keep only the remaining resolved data.
+				val extra = xhttp?.let { resolved ->
+					jsonCopy(resolved).also { copy ->
+						listOf("host", "path", "mode").forEach(copy::remove)
+						val padding = copy.xOpt("xPaddingBytes")
+						if (padding is Number) copy.put("xPaddingBytes", padding.toString())
+					}.takeIf { it.length() > 0 }
+				}
 				putIfNotEmpty(params, "extra", extra?.let { jsonText(it) })
 			}
 			"http" -> {

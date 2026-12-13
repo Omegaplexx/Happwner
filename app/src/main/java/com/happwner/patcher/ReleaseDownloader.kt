@@ -7,6 +7,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
@@ -18,11 +20,20 @@ data class ReleaseInfo(val versionName: String, val downloadUrl: String, val sha
 class ReleaseAsset(val name: String, val url: String, val sha256: String?)
 
 // A GitHub repo ("owner/name") and the rule that picks the wanted asset from its latest release.
-class ReleaseSource(val repo: String, val pick: (List<ReleaseAsset>) -> ReleaseAsset?) {
+// With requireDigest, an asset GitHub gives no digest for is not downloaded at all.
+class ReleaseSource(
+	val repo: String,
+	val requireDigest: Boolean = false,
+	val pick: (List<ReleaseAsset>) -> ReleaseAsset?,
+	val tagPrefix: String? = null
+) {
 	companion object {
 		// The first asset whose name passes.
 		fun named(repo: String, matches: (String) -> Boolean) =
-			ReleaseSource(repo) { assets -> assets.firstOrNull { matches(it.name) } }
+			ReleaseSource(repo, pick = { assets -> assets.firstOrNull { matches(it.name) } })
+
+		fun tagged(repo: String, tagPrefix: String, matches: (String) -> Boolean) =
+			ReleaseSource(repo, pick = { assets -> assets.firstOrNull { matches(it.name) } }, tagPrefix = tagPrefix)
 	}
 }
 
@@ -54,12 +65,21 @@ object ReleaseDownloader {
 
 	// The latest release (GitHub never serves a prerelease here): version tag and the matching asset's URL.
 	fun fetchLatest(source: ReleaseSource): ReleaseInfo? {
-		val connection = connect(
-			"https://api.github.com/repos/${source.repo}/releases/latest",
-			"application/vnd.github+json"
-		) ?: return null
+		val endpoint = source.tagPrefix?.let {
+			"https://api.github.com/repos/${source.repo}/releases?per_page=100"
+		} ?: "https://api.github.com/repos/${source.repo}/releases/latest"
+		val connection = connect(endpoint, "application/vnd.github+json") ?: return null
 		return try {
-			val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+			val raw = connection.inputStream.bufferedReader().use { it.readText() }
+			val json = if (source.tagPrefix == null) JSONObject(raw)
+			else {
+				val releases = org.json.JSONArray(raw)
+				(0 until releases.length()).asSequence()
+					.map { releases.optJSONObject(it) }
+					.filterNotNull()
+					.firstOrNull { it.optString("tag_name").startsWith(source.tagPrefix) }
+					?: return null
+			}
 			val version = json.optString("tag_name")
 			val assets = json.optJSONArray("assets") ?: return null
 			val listed = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }.mapNotNull { asset ->
@@ -82,9 +102,10 @@ object ReleaseDownloader {
 		source: ReleaseSource,
 		fileName: String,
 		onProgress: (downloaded: Long, total: Long) -> Unit
-	): File? {
-		return try {
-			val release = fetchLatest(source) ?: return null
+	): File? = withContext(Dispatchers.IO) {
+		try {
+			val release = fetchLatest(source) ?: return@withContext null
+			if (source.requireDigest && release.sha256 == null) return@withContext null
 			download(context, release.downloadUrl, release.sha256, fileName, onProgress)
 		} catch (e: CancellationException) {
 			throw e

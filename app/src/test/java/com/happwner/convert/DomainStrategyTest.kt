@@ -21,7 +21,7 @@ class DomainStrategyTest {
 
 	private fun withSockopt(strategy: String) = """{"remarks":"D","outbounds":[${
 		node("""{"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example.com"},
-            "sockopt":{"domainStrategy":"$strategy"}}""")
+			"sockopt":{"domainStrategy":"$strategy"}}""")
     }]}"""
 
 	private fun convert(body: String): JSONObject {
@@ -46,7 +46,7 @@ class DomainStrategyTest {
 			withSockopt("UseIPv4"),
 			// freedom carries its own copy of the same option, through a different branch.
 			"""{"remarks":"F","outbounds":[${node("""{"network":"tcp","security":"tls",
-              "tlsSettings":{"serverName":"a.example.com"}}""")},
+				"tlsSettings":{"serverName":"a.example.com"}}""")},
                {"protocol":"freedom","tag":"direct",
                 "settings":{"domainStrategy":"UseIPv4"}}]}""".trimIndent().replace("\n", "")
 		)
@@ -106,7 +106,7 @@ class DomainStrategyTest {
 	fun `freedom gets the same treatment as the proxies`() {
 		val cfg = convert(
 			"""{"remarks":"F","outbounds":[${node("""{"network":"tcp","security":"tls",
-              "tlsSettings":{"serverName":"a.example.com"}}""")},
+				"tlsSettings":{"serverName":"a.example.com"}}""")},
                {"protocol":"freedom","tag":"direct","settings":{"domainStrategy":"UseIPv6"}}]}"""
 				.trimIndent().replace("\n", "")
 		)
@@ -133,8 +133,8 @@ class DomainStrategyTest {
 		// The strategy moving must not have disturbed its neighbours.
 		val cfg = convert("""{"remarks":"S","outbounds":[${
 			node("""{"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example.com"},
-                 "sockopt":{"domainStrategy":"UseIPv4","tcpFastOpen":true,
-                 "tcpKeepAliveInterval":30}}""".trimIndent().replace("\n", ""))
+					"sockopt":{"domainStrategy":"UseIPv4","tcpFastOpen":true,
+					"tcpKeepAliveInterval":30}}""".trimIndent().replace("\n", ""))
         }]}""")
 		val proxy = outboundsOf(cfg).first { it.optString("type") == "vless" }
 		assertTrue(proxy.optBoolean("tcp_fast_open"))
@@ -148,7 +148,7 @@ class DomainStrategyTest {
 	fun `the kernel-level socket options come across`() {
 		val cfg = convert("""{"remarks":"S","outbounds":[${
 			node("""{"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example.com"},
-                 "sockopt":{"mark":255,"interface":"eth0","tcpMptcp":true}}""".trimIndent().replace("\n", ""))
+					"sockopt":{"mark":255,"interface":"eth0","tcpMptcp":true}}""".trimIndent().replace("\n", ""))
         }]}""")
 		val proxy = outboundsOf(cfg).first { it.optString("type") == "vless" }
 		assertEquals(255L, proxy.optLong("routing_mark"))
@@ -162,7 +162,7 @@ class DomainStrategyTest {
 		// boolean; either refusal is answered by rejecting the whole document, so neither reaches it.
 		val cfg = convert("""{"remarks":"S","outbounds":[${
 			node("""{"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example.com"},
-                 "sockopt":{"mark":-1,"interface":"","tcpMptcp":1}}""".trimIndent().replace("\n", ""))
+					"sockopt":{"mark":-1,"interface":"","tcpMptcp":1}}""".trimIndent().replace("\n", ""))
         }]}""")
 		val proxy = outboundsOf(cfg).first { it.optString("type") == "vless" }
 		assertFalse("a negative mark must not be written", proxy.has("routing_mark"))

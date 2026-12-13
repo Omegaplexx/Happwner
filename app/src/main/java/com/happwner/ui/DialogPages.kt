@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -188,13 +189,31 @@ class DialogPages(
 	// The title takes the room the buttons leave, and shortens first. The buttons end where a list's rows do.
 	private fun addTitleActions(dialog: AlertDialog) {
 		val create = homeActions ?: return
+		dialog.findViewById<ViewGroup>(AppCompatR.id.topPanel)?.apply {
+			clipChildren = false
+			clipToPadding = false
+		}
+		dialog.findViewById<ViewGroup>(AppCompatR.id.parentPanel)?.apply {
+			clipChildren = false
+			clipToPadding = false
+		}
 		val row = dialog.findViewById<ViewGroup>(AppCompatR.id.title_template) ?: return
+		row.clipChildren = false
+		row.clipToPadding = false
 		row.updatePaddingRelative(end = view.resources.getDimensionPixelSize(R.dimen.spacing_small))
 		dialog.findViewById<View>(AppCompatR.id.alertTitle)?.updateLayoutParams<LinearLayout.LayoutParams> {
 			width = 0
 			weight = 1f
+			// Keep the title at the same top position as titles in dialogs without
+			// actions. The action row is shifted below to share its text centre.
+			gravity = Gravity.TOP
 		}
-		titleActions = create(row).also { row.addView(it) }
+		titleActions = create(row).also {
+			row.addView(it)
+			// The standard title panel has 18dp top padding. A 40dp action
+			// container would otherwise be centred 8dp lower than the title text.
+			it.translationY = -view.resources.getDimension(R.dimen.spacing_small)
+		}
 	}
 
 	// One page turn: the frame glides to the new height as the old page, kept as a picture, dissolves
@@ -244,7 +263,6 @@ class DialogPages(
 		}
 		val from = drawn.height
 		drawn.driven = true
-		val visible = Rect().also { decor.getWindowVisibleDisplayFrame(it) }
 		flip()
 		card.alpha = 0f
 		val room = decor.height - decor.paddingTop - decor.paddingBottom
@@ -254,13 +272,7 @@ class DialogPages(
 		)
 		val to = card.measuredHeight
 		val clip = Rect()
-		val visibleNow = Rect()
 		val clipToFrame = ViewTreeObserver.OnPreDrawListener {
-			decor.getWindowVisibleDisplayFrame(visibleNow)
-			if (visibleNow != visible) {
-				release()
-				return@OnPreDrawListener true
-			}
 			val top = card.height / 2 - drawn.height / 2
 			clip.set(0, top, card.width, top + drawn.height)
 			card.clipBounds = clip
@@ -288,7 +300,11 @@ class DialogPages(
 			interpolator = curveFor(mode, materialStandard)
 			addUpdateListener {
 				val fraction = it.animatedFraction
-				drawn.height = it.animatedValue as Int
+				// IME insets may change the measured card height while this morph
+				// is running. Follow that live target instead of animating toward a
+				// stale one-frame measurement captured before the keyboard moved.
+				val liveTarget = card.measuredHeight.takeIf { height -> height > 0 } ?: to
+				drawn.height = from + ((liveTarget - from) * fraction).toInt()
 				drawn.place()
 				// The new page is well in by half-way, so the two never read as one washed-out page.
 				card.alpha = 1f - (1f - fraction) * (1f - fraction)

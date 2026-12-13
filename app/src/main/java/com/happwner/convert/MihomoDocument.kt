@@ -67,7 +67,7 @@ internal fun buildMihomoDocument(
 	// rules only for a source with none: ahead of its block rule they would make it a direct connection
 	// for local-resolving names.
 	doc.set("rules", if (convertedRules.isEmpty()) buildMihomoRules()
-					 else mergeMihomoRules(convertedRules))
+					else mergeMihomoRules(convertedRules))
 	return doc
 }
 

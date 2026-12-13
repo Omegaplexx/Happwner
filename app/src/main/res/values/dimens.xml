@@ -3,7 +3,7 @@
 
 	<dimen name="ui_corner_radius">10dp</dimen>
 	<dimen name="ui_corner_radius_ripple">8dp</dimen>
-	<dimen name="dialog_corner_radius">12dp</dimen>
+	<dimen name="dialog_corner_radius">8dp</dimen>
 
 	<dimen name="spacing_tiny">4dp</dimen>
 	<dimen name="spacing_small">8dp</dimen>
@@ -24,8 +24,6 @@
 	<dimen name="toolbar_button_padding">0dp</dimen>
 	<dimen name="toolbar_title_size">20sp</dimen>
 	<dimen name="field_padding_vertical">17dp</dimen>
-	<dimen name="settings_column_half_gap">0dp</dimen>
-	<dimen name="settings_second_section_gap">24dp</dimen>
 	<dimen name="card_header_height">50dp</dimen>
 	<dimen name="app_icon_size">40dp</dimen>
 	<dimen name="dialog_tall_margin">24dp</dimen>

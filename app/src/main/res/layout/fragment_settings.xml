@@ -79,18 +79,17 @@
 		android:scrollbars="vertical"
 		android:clipToPadding="false">
 
-		<GridLayout
+		<com.happwner.ui.SettingsSectionLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:padding="@dimen/island_padding"
-			android:columnCount="@integer/settings_columns">
+			android:paddingHorizontal="@dimen/island_padding"
+			android:paddingTop="@dimen/island_margin_bottom"
+			android:paddingBottom="@dimen/island_padding"
+			android:clipToPadding="false">
 
 			<LinearLayout
-				android:layout_width="0dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_columnWeight="1"
-				android:layout_gravity="fill_horizontal|top"
-				android:layout_marginEnd="@dimen/settings_column_half_gap"
 				android:orientation="vertical">
 
 				<TextView
@@ -285,11 +284,8 @@
 			</LinearLayout>
 
 			<LinearLayout
-				android:layout_width="0dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_columnWeight="1"
-				android:layout_gravity="fill_horizontal|top"
-				android:layout_marginStart="@dimen/settings_column_half_gap"
 				android:orientation="vertical">
 
 				<LinearLayout
@@ -297,7 +293,6 @@
 					android:layout_height="wrap_content"
 					android:orientation="horizontal"
 					android:gravity="center_vertical"
-					android:layout_marginTop="@dimen/settings_second_section_gap"
 					android:layout_marginBottom="@dimen/island_margin_bottom"
 					android:layout_marginStart="@dimen/spacing_tiny">
 
@@ -445,11 +440,8 @@
 			</LinearLayout>
 
 			<LinearLayout
-				android:layout_width="0dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_columnWeight="1"
-				android:layout_gravity="fill_horizontal|top"
-				android:layout_marginEnd="@dimen/settings_column_half_gap"
 				android:orientation="vertical">
 
 				<LinearLayout
@@ -457,7 +449,6 @@
 					android:layout_height="wrap_content"
 					android:orientation="horizontal"
 					android:gravity="center_vertical"
-					android:layout_marginTop="@dimen/spacing_large"
 					android:layout_marginBottom="@dimen/island_margin_bottom"
 					android:layout_marginStart="@dimen/spacing_tiny">
 
@@ -678,11 +669,8 @@
 			</LinearLayout>
 
 			<LinearLayout
-				android:layout_width="0dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_columnWeight="1"
-				android:layout_gravity="fill_horizontal|top"
-				android:layout_marginStart="@dimen/settings_column_half_gap"
 				android:orientation="vertical">
 
 				<LinearLayout
@@ -690,7 +678,6 @@
 					android:layout_height="wrap_content"
 					android:orientation="horizontal"
 					android:gravity="center_vertical"
-					android:layout_marginTop="@dimen/spacing_large"
 					android:layout_marginBottom="@dimen/island_margin_bottom"
 					android:layout_marginStart="@dimen/spacing_tiny">
 
@@ -840,17 +827,13 @@
 			</LinearLayout>
 
 			<LinearLayout
-				android:layout_width="0dp"
+				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_columnWeight="1"
-				android:layout_gravity="fill_horizontal|top"
-				android:layout_marginEnd="@dimen/settings_column_half_gap"
 				android:orientation="vertical">
 
 				<TextView
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginTop="@dimen/spacing_large"
 					android:layout_marginBottom="@dimen/island_margin_bottom"
 					android:layout_marginStart="@dimen/spacing_tiny"
 					android:text="@string/setting_header_other"
@@ -881,7 +864,7 @@
 						<ImageView
 							android:layout_width="@dimen/icon_size_standard"
 							android:layout_height="@dimen/icon_size_standard"
-							android:src="@drawable/ic_settings"
+							android:src="@drawable/ic_person"
 							android:importantForAccessibility="no"
 							app:tint="?attr/happAccent" />
 
@@ -919,7 +902,7 @@
 					</LinearLayout>
 				</com.google.android.material.card.MaterialCardView>
 			</LinearLayout>
-		</GridLayout>
+		</com.happwner.ui.SettingsSectionLayout>
 	</com.happwner.ui.GlideScrollView>
 
 </LinearLayout>

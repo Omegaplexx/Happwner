@@ -27,7 +27,7 @@
 				android:layout_height="wrap_content"
 				android:orientation="vertical"
 				android:paddingStart="@dimen/island_padding"
-				android:paddingTop="@dimen/island_padding"
+				android:paddingTop="@dimen/island_margin_bottom"
 				android:paddingBottom="@dimen/island_padding">
 
 				<include layout="@layout/island_intercept" />
@@ -55,7 +55,7 @@
 					android:layout_height="wrap_content"
 					android:orientation="vertical"
 					android:paddingStart="@dimen/island_margin_bottom"
-					android:paddingTop="@dimen/island_padding"
+					android:paddingTop="@dimen/island_margin_bottom"
 					android:paddingEnd="@dimen/island_padding"
 					android:paddingBottom="@dimen/island_padding">
 

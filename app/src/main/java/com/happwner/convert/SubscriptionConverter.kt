@@ -51,12 +51,25 @@ object SubscriptionConverter {
 		val plain = if (untouched) read.copy(text = written.trim()) else read
 		// A note names the place it is about, so one said twice - an outbound read once for each of
 		// its servers - tells nothing more.
-		val converted = plain.copy(notes = plain.notes.distinct())
+		val converted = plain.copy(
+			text = if (flags.jsonToUri) dedupeUriLines(plain.text) else plain.text,
+			notes = plain.notes.distinct()
+		)
 		if (!flags.base64Result || converted.text.isEmpty()) return converted
 		return converted.copy(
 			text = if (wrapper != null) encodeBase64Like(converted.text, wrapper)
 			else encodeBase64Plain(converted.text)
 		)
+	}
+
+	// URI conversion emits one line per link. Remove exact repeats globally, not only within one
+	// outbound/configuration, while preserving the first occurrence and all non-URI lines.
+	private fun dedupeUriLines(text: String): String {
+		val seen = LinkedHashSet<String>()
+		return text.lineSequence().filter { line ->
+			if (!line.matches(Regex("^[a-z][a-z0-9+.-]*://.*"))) return@filter true
+			seen.add(line)
+		}.joinToString("\n")
 	}
 
 	// The conversion itself, on text that is already readable.
@@ -953,7 +966,7 @@ object SubscriptionConverter {
 				placeNodeNotes(nodeNotes, place, link == LinkBuilders.REFUSED, notes)
 			}
 		}
-		return links.joinToString("\n").takeIf { it.isNotEmpty() }
+		return links.distinct().joinToString("\n").takeIf { it.isNotEmpty() }
 	}
 
 	// A node left out is told by its reason alone, as the other passes tell it: what its link would have

@@ -35,6 +35,7 @@ class LinkWrappersTest {
 		assertFalse(IncyLinks.isCryptLink(null))
 		assertTrue(V2RayTunLinks.isCryptLink("V2RAYTUN://CRYPT/abc"))
 		assertTrue(V2RayTunLinks.isImportLink("v2raytun://import/x"))
+		assertTrue(V2RayTunLinks.isImportLink("V2RAYTUN://ADD/x"))
 		assertFalse(V2RayTunLinks.isImportLink("v2raytun://crypt/x"))
 	}
 
@@ -73,6 +74,9 @@ class LinkWrappersTest {
 		assertEquals(url, HappLinks.stripAddPrefix("happ://add/https%3A%2F%2Fsub.example%2Fs"))
 		assertEquals(url, HappLinks.stripAddPrefix("happ://add/" + b64(url)))
 		assertEquals(url, V2RayTunLinks.stripImportPrefix("v2raytun://import/$url"))
+		assertEquals(url, V2RayTunLinks.stripImportPrefix("v2raytun://add/https%3A%2F%2Fsub.example%2Fs"))
+		assertEquals(url, V2RayTunLinks.stripImportPrefix("v2raytun://add/" + b64(url)))
+		assertNull(V2RayTunLinks.stripImportPrefix("v2raytun://add/"))
 		// Around something else it gives that back as it stands.
 		assertEquals("hello", HappLinks.stripAddPrefix("happ://add/hello"))
 		assertNull(HappLinks.stripAddPrefix("happ://add/"))

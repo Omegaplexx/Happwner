@@ -20,9 +20,8 @@ object UrlHistory {
 	// Longest single entry accepted; see append.
 	private const val MAX_ENTRY_CHARS = 8 * 1024
 
-	// Anything can append through the settings provider, so this bounds growth: past it, the
-	// oldest whole lines go. 15k matches max_display_chars, the profile screen's own limit.
-	private const val MAX_TOTAL_CHARS = 15_000
+	// Keep only the newest 100 unique URLs.
+	private const val MAX_ENTRIES = 100
 
 	// ContentProvider.call runs on a binder thread and several hooked apps can capture at once,
 	// while the UI reads on the main thread.
@@ -31,6 +30,7 @@ object UrlHistory {
 	// Bytes trimmed off the front in this process. Offsets handed out are logical - file offset
 	// plus this - so a trim never moves one the screen holds; a new process just starts over.
 	private var trimmedBytes = 0L
+	private var normalized = false
 
 	private fun file(context: Context) = File(context.filesDir, FILE_NAME)
 
@@ -51,7 +51,7 @@ object UrlHistory {
 		synchronized(lock) {
 			migrateLegacyIfNeeded(context)
 			return try {
-				trimmedBytes += appendTo(file(context), url)
+				appendTo(file(context), url)
 				true
 			} catch (error: Exception) {
 				Log.w(TAG, "append failed: ${error.javaClass.simpleName}: ${error.message}")
@@ -62,37 +62,30 @@ object UrlHistory {
 
 	// Split out so the storage format can be tested without a Context.
 	internal fun appendTo(file: File, url: String): Long {
-		file.appendText(url + "\n", Charsets.UTF_8)
-		return trimToCap(file)
+		val entries = readAll(file).asReversed().distinct().asReversed().toMutableList()
+		entries.removeAll { it == url }
+		entries.add(url)
+		val kept = entries.takeLast(MAX_ENTRIES)
+		rewrite(file, kept)
+		normalized = true
+		return 0L
 	}
 
-	// Drops whole lines off the front, oldest first, until back within the cap; returns bytes trimmed.
-	private fun trimToCap(file: File): Long {
-		// UTF-8 never takes fewer bytes than characters, so a file within the cap in bytes is
-		// within it in characters too - the common path skips reading the file at all.
-		val before = file.length()
-		if (before <= MAX_TOTAL_CHARS) return 0L
+	private fun readAll(file: File): List<String> = try {
+		if (!file.exists()) emptyList() else file.readLines(Charsets.UTF_8)
+			.map { it.trim() }
+			.filter { it.isNotEmpty() && it.length <= MAX_ENTRY_CHARS && it.none { c -> c == '\n' || c == '\r' } }
+	} catch (_: IOException) { emptyList() }
+
+	private fun rewrite(file: File, entries: List<String>) {
 		val tempFile = File(file.path + ".tmp")
 		try {
-			// Only a tail that can hold the cap is read (3 bytes/char worst case) - a file from
-			// before the cap existed can be far larger than what survives. A character the window
-			// starts inside of lands before the first newline, and goes with that line.
-			val window = minOf(before, MAX_TOTAL_CHARS * 3L + 1)
-			val bytes = ByteArray(window.toInt())
-			RandomAccessFile(file, "r").use { it.seek(before - window); it.readFully(bytes) }
-			val text = String(bytes, Charsets.UTF_8)
-			if (text.length <= MAX_TOTAL_CHARS) return 0L
-			// Cut after the first newline that leaves the rest within the cap - whole lines only.
-			val kept = text.substring(text.indexOf('\n', text.length - MAX_TOTAL_CHARS - 1) + 1)
-			// Written aside and renamed over, so being killed mid-write cannot cost the history.
-			tempFile.writeText(kept, Charsets.UTF_8)
-			if (tempFile.renameTo(file)) return before - file.length()
-		} catch (_: IOException) {
-			// The entry is already stored; the file just stays over the cap until the next append.
-		} finally {
-			tempFile.delete()
-		}
-		return 0L
+			tempFile.writeText(if (entries.isEmpty()) "" else entries.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+			if (!tempFile.renameTo(file)) {
+				file.writeText(tempFile.readText(Charsets.UTF_8), Charsets.UTF_8)
+				tempFile.delete()
+			}
+		} finally { tempFile.delete() }
 	}
 
 	// Pass endOffset = -1 for the newest page, then feed Page.nextOffset back in to page further back.
@@ -102,8 +95,14 @@ object UrlHistory {
 			migrateLegacyIfNeeded(context)
 			val historyFile = file(context)
 			if (!historyFile.exists()) return Page(emptyList(), 0L)
-
-			return readPageAt(historyFile, limit, endOffset, trimmedBytes)
+			if (!normalized) {
+				val entries = readAll(historyFile).asReversed().distinct().asReversed().takeLast(MAX_ENTRIES)
+				rewrite(historyFile, entries)
+				normalized = true
+			}
+			val page = readPageAt(historyFile, minOf(limit, MAX_ENTRIES), endOffset, trimmedBytes)
+			return if (page.entries.size < limit || page.entries.size >= MAX_ENTRIES)
+				page.copy(nextOffset = 0L) else page
 		}
 	}
 
@@ -182,6 +181,7 @@ object UrlHistory {
 			val length = historyFile.length()
 			// Counted as trimmed, so an offset handed out before the clear reads as nothing older.
 			if (historyFile.delete()) trimmedBytes += length
+			normalized = true
 			try {
 				PrefsManager.getSafePrefs(context).edit { remove(LEGACY_KEY) }
 			} catch (_: Exception) {}
@@ -203,9 +203,10 @@ object UrlHistory {
 				.filter { entry -> entry.none { it == '\n' || it == '\r' } }
 			if (entries.isNotEmpty()) {
 				val historyFile = file(context)
-				val text = entries.asReversed().joinToString("\n", postfix = "\n")
-				historyFile.appendText(text, Charsets.UTF_8)
-				trimmedBytes += trimToCap(historyFile)
+				val merged = (readAll(historyFile) + entries.asReversed())
+					.asReversed().distinct().asReversed().takeLast(MAX_ENTRIES)
+				historyFile.writeText(merged.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+				normalized = true
 			}
 			Log.i(TAG, "migrated ${entries.size} legacy history entries")
 		} catch (error: Exception) {

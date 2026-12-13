@@ -53,20 +53,31 @@
 			android:textColor="@color/text_secondary"
 			android:textSize="@dimen/text_size_body" />
 
+		<TextView
+			android:id="@+id/identityNamePlaceholder"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:text="@string/hint_identity_name"
+			android:textColor="@color/text_disabled"
+			android:textSize="@dimen/text_size_body"
+			android:visibility="gone" />
+
 		<EditText
 			android:id="@+id/identityNameEdit"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:background="@null"
-			android:hint="@string/hint_identity_name"
 			android:imeOptions="actionDone|flagNoExtractUi"
+			android:hint="@string/hint_identity_name"
 			android:inputType="text"
 			android:maxLength="40"
 			android:maxLines="1"
 			android:minHeight="0dp"
 			android:padding="0dp"
-			android:textColor="@color/text_input_color_selector"
+			android:textColor="@color/text_secondary"
+			android:textColorHint="@android:color/transparent"
 			android:textSize="@dimen/text_size_body"
+			android:translationZ="1dp"
 			android:visibility="gone" />
 	</FrameLayout>
 

@@ -19,6 +19,8 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputFilter
 import android.text.Selection
@@ -75,6 +77,7 @@ import com.happwner.client.IncyCrypto
 import com.happwner.client.IncyLinks
 import com.happwner.client.V2RayTunCrypto
 import com.happwner.client.V2RayTunLinks
+import com.happwner.companion.CompanionApp
 import com.happwner.convert.SubscriptionConverter
 import com.happwner.data.DeviceCatalog
 import com.happwner.data.IdentityStore
@@ -137,12 +140,8 @@ class MainActivity : ThemedActivity() {
 	private var historyNextOffset = -1L
 	private var historyLoadingPage = false
 	private var historyReachedEnd = false
-	// URLs currently drawn, for view-level de-duplication when the toggle is off.
+	// URLs currently drawn; history itself is unique, but live captures may race a refresh.
 	private var shownHistoryUrls = HashSet<String>()
-
-	// Which "show_duplicates" value the rows on screen were built with, so the listener below can
-	// tell a real change from a rewrite of the same value.
-	private var historyShowDuplicates = false
 
 	// Rows put on top since the list was last drawn from the file.
 	private var historyPrepends = 0
@@ -152,13 +151,6 @@ class MainActivity : ThemedActivity() {
 	private val historyPrefsListener =
 		SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 			when (key) {
-				PrefsManager.PREF_SHOW_DUPLICATES -> runOnUiThread {
-					if (isFinishing || isDestroyed) return@runOnUiThread
-					if (PrefsManager.getSafePrefs(this).getBoolean(PrefsManager.PREF_SHOW_DUPLICATES,
-						false) != historyShowDuplicates) {
-						loadUrlHistory()
-					}
-				}
 				// Turning HWID spoofing off sends the field back to its unhooked behaviour.
 				PrefsManager.PREF_USE_CUSTOM_HWID_SUBSTITUTION -> runOnUiThread {
 					if (isFinishing || isDestroyed) return@runOnUiThread
@@ -175,6 +167,13 @@ class MainActivity : ThemedActivity() {
 
 	private var historyPrefsListenerRegistered = false
 	private lateinit var layoutHwid: TextInputLayout
+	private lateinit var btnEditHwidManual: ImageButton
+	private val hwidActionHandler = Handler(Looper.getMainLooper())
+	private var hwidGenerationArmed = false
+	private val clearHwidGenerationArm = Runnable {
+		hwidGenerationArmed = false
+		if (::layoutHwid.isInitialized) updateHwidActionIcon()
+	}
 	private lateinit var layoutUrl: TextInputLayout
 	private lateinit var layoutUserAgent: TextInputLayout
 	private lateinit var urlErrorText: TextView
@@ -373,7 +372,7 @@ class MainActivity : ThemedActivity() {
 			beginToggle = { mainContainer.beginAdaptiveToggleTransition(it, R.id.hwidHint) },
 			restyle = ::refreshFieldStyle
 		)
-		val btnEditHwidManual = findViewById<ImageButton>(R.id.btnEditHwidManual)
+		btnEditHwidManual = findViewById(R.id.btnEditHwidManual)
 		val btnEditUaManual = findViewById<ImageButton>(R.id.btnEditUaManual)
 		outputHeader = findViewById(R.id.outputHeader)
 
@@ -995,8 +994,8 @@ class MainActivity : ThemedActivity() {
 		intent.data = null
 		if (link.isNullOrEmpty() || link.length > MAX_IMPORT_LINK_CHARS ||
 			!(HappLinks.isOpenableHappLink(link) || V2RayTunLinks.isCryptLink(link) ||
-			  V2RayTunLinks.isImportLink(link) || IncyLinks.isIncyLink(link) ||
-			  IncyLinks.isCryptLink(link))) return
+				V2RayTunLinks.isImportLink(link) || IncyLinks.isIncyLink(link) ||
+				IncyLinks.isCryptLink(link))) return
 		pendingImportLink = link
 	}
 
@@ -1859,10 +1858,7 @@ class MainActivity : ThemedActivity() {
 		// isFullActive - only the HWID field itself drops back to unhooked behaviour.
 		val hwidHooked = isHwidFieldHooked()
 
-		findViewById<ImageButton>(R.id.btnEditHwidManual).apply {
-			setImageResource(if (hwidHooked) R.drawable.ic_edit else R.drawable.ic_paste)
-			contentDescription = getString(if (hwidHooked) R.string.cd_edit_hwid else R.string.cd_paste_hwid)
-		}
+		updateHwidActionIcon()
 
 		val isInputEnabled = prefs.getBoolean(PrefsManager.PREF_USE_CUSTOM_HWID_INPUT, false)
 		inputHwid.isEnabled = if (hwidHooked) isInputEnabled else true
@@ -2034,8 +2030,6 @@ class MainActivity : ThemedActivity() {
 		historyReachedEnd = false
 		historyLoadingPage = false
 		historyPrepends = 0
-		historyShowDuplicates =
-			PrefsManager.getSafePrefs(this).getBoolean(PrefsManager.PREF_SHOW_DUPLICATES, false)
 	}
 
 	// Load the first (newest) page of history from scratch.
@@ -2068,15 +2062,11 @@ class MainActivity : ThemedActivity() {
 		}
 	}
 
-	// De-duplication is a view concern, since storage keeps everything: skip a URL already on
-	// screen while the toggle is off.
 	private fun renderHistoryRows(rows: List<String>) {
 		if (rows.isEmpty()) return
-		// The set is kept up to date in both modes, so flipping the toggle and
-		// reloading starts from a correct picture either way.
 		for (url in rows) {
-			val firstTime = shownHistoryUrls.add(url)
-			if (!firstTime && !historyShowDuplicates) continue
+			if (!shownHistoryUrls.add(url)) continue
+			if (capturedUrlsContainer.childCount >= MAX_HISTORY_ENTRIES) break
 			addUrlToUi(url)
 		}
 	}
@@ -2084,16 +2074,16 @@ class MainActivity : ThemedActivity() {
 	// Newest row on top, animated on its own. Keeps de-dup honest against what
 	// is currently on screen.
 	private fun prependCapturedUrl(url: String) {
-		// Any app can report a capture, and a flood would grow the list without end: after a page
-		// of them it is drawn afresh from the file, which keeps only the newest anyway.
-		if (historyPrepends >= HISTORY_PAGE) {
-			loadUrlHistory()
-			return
+		val existing = (0 until capturedUrlsContainer.childCount)
+			.map { capturedUrlsContainer.getChildAt(it) }
+			.firstOrNull { it.tag == url }
+		if (existing != null) capturedUrlsContainer.removeView(existing)
+		shownHistoryUrls.add(url)
+		while (capturedUrlsContainer.childCount >= MAX_HISTORY_ENTRIES) {
+			val last = capturedUrlsContainer.getChildAt(capturedUrlsContainer.childCount - 1)
+			capturedUrlsContainer.removeView(last)
+			(last.tag as? String)?.let { shownHistoryUrls.remove(it) }
 		}
-		// add() first and unconditionally: as !historyShowDuplicates && !add(url), the add would be
-		// skipped whenever duplicates are shown, and the set would stop tracking what is on screen.
-		val firstTime = shownHistoryUrls.add(url)
-		if (!firstTime && !historyShowDuplicates) return
 		capturedUrlsContainer.beginDelayedTransitionIfEnabled(fastTransition)
 		addUrlToUi(url, atTop = true)
 		historyPrepends++
@@ -2103,6 +2093,7 @@ class MainActivity : ThemedActivity() {
 	// One tappable history row that refills the URL field.
 	private fun addUrlToUi(url: String, atTop: Boolean = false) {
 		val row = TextView(this).apply {
+			tag = url
 			text = url
 			val verticalPadding = resources.getDimensionPixelSize(R.dimen.padding_history_vertical)
 			setPadding(0, verticalPadding, 0, verticalPadding)
@@ -2159,6 +2150,7 @@ class MainActivity : ThemedActivity() {
 		if (pkgs == null) return default
 		var best: String? = null
 		for (pkg in pkgs) {
+			if (CompanionApp.isCompanion(this, pkg)) continue
 			try {
 				val installedVersion = packageManager.getPackageInfo(pkg, 0).versionName
 				if (!installedVersion.isNullOrEmpty() && (best == null ||
@@ -2186,14 +2178,62 @@ class MainActivity : ThemedActivity() {
 
 	private fun wireIdentityButtons() {
 		findViewById<ImageButton>(R.id.btnDevicePresets).setOnClickListener { showDevicePresetsDialog() }
-		layoutHwid.setEndIconOnClickListener { generateHwid() }
+		layoutHwid.setEndIconOnClickListener { requestHwidGeneration() }
+		btnEditHwidManual.setOnClickListener {
+			if (isHwidFieldHooked()) {
+				resetHwidGenerationConfirmation()
+				handleToggleHwidEdit(!inputHwid.isEnabled)
+			}
+			else requestHwidGeneration()
+		}
 		identity.personButton.setOnClickListener { showIdentitiesDialog() }
 		identity.saveButton.setOnClickListener { saveIdentity() }
 	}
 
-	private fun generateHwid() {
+	private fun requestHwidGeneration() {
 		if (!inputHwid.isEnabled) return
+		if (inputHwid.text.isNullOrEmpty()) {
+			hwidGenerationArmed = false
+			hwidActionHandler.removeCallbacks(clearHwidGenerationArm)
+			inputHwid.crossfadeText(DeviceCatalog.generateHwid(identity.platform, inputUserAgent.text.toString()))
+			updateHwidActionIcon()
+			return
+		}
+		if (!hwidGenerationArmed) {
+			hwidGenerationArmed = true
+			hwidActionHandler.removeCallbacks(clearHwidGenerationArm)
+			updateHwidActionIcon()
+			hwidActionHandler.postDelayed(clearHwidGenerationArm, 1_000L)
+			return
+		}
+		hwidGenerationArmed = false
+		hwidActionHandler.removeCallbacks(clearHwidGenerationArm)
 		inputHwid.crossfadeText(DeviceCatalog.generateHwid(identity.platform, inputUserAgent.text.toString()))
+		updateHwidActionIcon()
+	}
+
+	private fun resetHwidGenerationConfirmation() {
+		hwidGenerationArmed = false
+		hwidActionHandler.removeCallbacks(clearHwidGenerationArm)
+		if (::layoutHwid.isInitialized) updateHwidActionIcon()
+	}
+
+	private fun updateHwidActionIcon() {
+		val hooked = isHwidFieldHooked()
+		btnEditHwidManual.setImageResource(when {
+			hooked -> R.drawable.ic_edit
+			hwidGenerationArmed -> R.drawable.ic_help
+			else -> R.drawable.ic_casino
+		})
+		btnEditHwidManual.contentDescription = getString(
+			if (hooked) R.string.cd_edit_hwid else R.string.cd_generate_hwid
+		)
+		val showInField = hooked
+		layoutHwid.isEndIconVisible = showInField
+		if (showInField) {
+			layoutHwid.setEndIconDrawable(if (hwidGenerationArmed) R.drawable.ic_help else R.drawable.ic_casino)
+			layoutHwid.setEndIconContentDescription(R.string.cd_generate_hwid)
+		}
 	}
 
 	// The die in the HWID field dims with the field, so it is out of reach while a hook holds it.
@@ -2201,8 +2241,9 @@ class MainActivity : ThemedActivity() {
 		val advanced = prefs.getBoolean(PrefsManager.PREF_ADVANCED_MODE, false)
 		identity.setAdvanced(advanced)
 		infoButtons.forEach { it.isVisible = !advanced }
-		layoutHwid.isEndIconVisible = advanced
+		layoutHwid.isEndIconVisible = isHwidFieldHooked()
 		refreshIdentityState()
+		updateHwidActionIcon()
 	}
 
 	// The line above the fields names the identity they amount to, with a star once they have been changed, and
@@ -2559,7 +2600,8 @@ class MainActivity : ThemedActivity() {
 
 		// Windowed history: rows are drawn newest-first in pages, so a history of any size only ever
 		// inflates the first page's TextViews plus whatever the person has scrolled to.
-		private const val HISTORY_PAGE = 300
+		private const val HISTORY_PAGE = 100
+		private const val MAX_HISTORY_ENTRIES = 100
 
 		private const val LOG_CONVERT = "Happwner:Convert"
 		private const val LOG_SAVE = "Happwner:Save"
@@ -2582,6 +2624,7 @@ class MainActivity : ThemedActivity() {
 	}
 
 	override fun onDestroy() {
+		resetHwidGenerationConfirmation()
 		super.onDestroy()
 		try { unregisterReceiver(receiver) } catch (_: Exception) {}
 	}

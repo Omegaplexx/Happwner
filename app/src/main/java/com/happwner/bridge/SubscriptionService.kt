@@ -27,6 +27,7 @@ import androidx.core.net.toUri
 import com.happwner.R
 import com.happwner.client.HappCrypto
 import com.happwner.convert.SubscriptionConverter
+import com.happwner.convert.ConversionFlags
 import com.happwner.data.AppLocale
 import com.happwner.data.PrefsManager
 import java.io.BufferedReader
@@ -531,7 +532,8 @@ class SubscriptionService : Service() {
 							}
 							// Derived from process_mode_server, migrated once from the old
 							// process_server / process_xray_server / process_mihomo_server flags.
-							val flags = PrefsManager.conversionFlagsFor(prefs, PrefsManager.SCOPE_SERVER)
+							val flags = request.format?.let(::bridgeFormatFlags)
+								?: PrefsManager.conversionFlagsFor(prefs, PrefsManager.SCOPE_SERVER)
 
 							val decrypted = fetched.decrypted
 							if (decrypted is HappCrypto.Result.Failed) {
@@ -582,6 +584,45 @@ class SubscriptionService : Service() {
 				} catch (_: Exception) {}
 			}
 		}
+	}
+
+	private fun bridgeFormatFlags(value: String): ConversionFlags? {
+		var flags = 0
+		var stage = 0
+		var converter = false
+		for (part in value.lowercase().split('_')) {
+			when (part) {
+				"sb" -> {
+					if (stage != 0 || converter) return null
+					flags = flags or 2
+					converter = true
+					stage = 1
+				}
+				"mh" -> {
+					if (stage != 0 || converter) return null
+					flags = flags or 8
+					converter = true
+					stage = 1
+				}
+				"uri" -> {
+					if (stage > 1) return null
+					flags = flags or 1
+					stage = 2
+				}
+				"b64" -> {
+					if (stage > 2) return null
+					flags = flags or 4
+					stage = 3
+				}
+				else -> return null
+			}
+		}
+		return ConversionFlags(
+			jsonToUri = flags and 1 != 0,
+			xrayToSingBox = flags and 2 != 0,
+			xrayToMihomo = flags and 8 != 0,
+			base64Result = flags and 4 != 0
+		)
 	}
 
 	private fun sendResponse(output: OutputStream, body: String, headers: Map<String, List<String>>) {

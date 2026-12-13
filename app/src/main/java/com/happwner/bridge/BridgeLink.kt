@@ -28,7 +28,8 @@ internal object BridgeLink {
 		val model: String? = null,
 		val os: String? = null,
 		val osVersion: String? = null,
-		val headers: List<Pair<String, String>>? = null
+		val headers: List<Pair<String, String>>? = null,
+		val format: String? = null
 	) {
 		fun identity() = RequestIdentity(
 			hwid.orEmpty(), userAgent.orEmpty(), model.orEmpty(), os.orEmpty(), osVersion.orEmpty(),
@@ -55,26 +56,58 @@ internal object BridgeLink {
 
 	fun parse(link: String): Parts? {
 		if (!link.contains("/url=")) return null
-		return parseQuery("url=" + link.substringAfter("/url="))
+		val parts = parseQuery("url=" + link.substringAfter("/url="))
+		// The URL may contain a raw query of its own. Split only at the first literal separator
+		// after its value, and prefer its final query f when present.
+		val rawTail = link.substringAfter("/url=")
+		val rawF = Regex("(?:^|&)f=([^&]*)", RegexOption.IGNORE_CASE)
+			.findAll(rawTail).lastOrNull()?.groupValues?.get(1)?.let(::decode)?.ifEmpty { null }
+		return if (rawF != null) parts.copy(format = rawF) else parts
 	}
 
 	fun parseQuery(query: String): Parts {
 		val values = mutableMapOf<String, String>()
 		val headers = mutableListOf<Pair<String, String>>()
-		for (parameter in query.split("&")) {
+		var carriedHwid: String? = null
+		var carriedUserAgent: String? = null
+		val queryParameters = query.split("&")
+		val formatParameter = queryParameters.lastOrNull { it.substringBefore("=").equals("f", true) }
+		val parameters = if (formatParameter != null) {
+			queryParameters.filterNot { it === formatParameter }
+		} else queryParameters
+		for (parameter in parameters) {
 			val pair = parameter.split("=", limit = 2)
 			if (pair.size < 2) continue
 			val value = decode(pair[1])
-			if (pair[0] != "h") {
-				values[pair[0]] = value
-			} else if (headers.size < CustomHeaders.MAX_FROM_LINK) {
-				CustomHeaders.fromPair(value)?.let { headers += it }
+			when {
+				pair[0].equals("hwid", true) -> {
+					if (carriedHwid == null && value.isNotEmpty()) carriedHwid = value
+				}
+				pair[0].equals("ua", true) -> {
+					if (carriedUserAgent == null && value.isNotEmpty()) carriedUserAgent = value
+				}
+				pair[0].equals("h", true) -> {
+					val name = value.substringBefore(':').trim()
+					val headerValue = value.substringAfter(':', "").trim()
+					when {
+						name.equals("x-hwid", true) ->
+							if (carriedHwid == null && headerValue.isNotEmpty()) carriedHwid = headerValue
+						name.equals("user-agent", true) ->
+							if (carriedUserAgent == null && headerValue.isNotEmpty()) carriedUserAgent = headerValue
+						else -> if (headers.size < CustomHeaders.MAX_FROM_LINK) {
+							CustomHeaders.fromPair(value)?.let { headers += it }
+						}
+					}
+				}
+				else -> values[pair[0]] = value
 			}
 		}
 		fun carried(key: String) = values[key]?.ifEmpty { null }
 		return Parts(
-			carried("url"), carried("hwid"), carried("ua"), carried("model"), carried("os"),
-			carried("osver"), headers.ifEmpty { null }
+			carried("url"), carriedHwid ?: carried("hwid"), carriedUserAgent ?: carried("ua"),
+			carried("model"), carried("os"),
+			carried("osver"), headers.ifEmpty { null },
+			formatParameter?.substringAfter("=", "")?.let(::decode)?.lowercase()?.ifEmpty { null }
 		)
 	}
 

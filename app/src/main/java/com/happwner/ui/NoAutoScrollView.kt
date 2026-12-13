@@ -214,8 +214,8 @@ class NoAutoScrollView @JvmOverloads constructor(
 		if (!computeThumbRect()) return false
 		val hitLeft = (width - paddingRight - touchTargetWidthPx).coerceAtMost(thumbRect.left)
 		return touchX >= hitLeft && touchX <= width.toFloat() &&
-			   touchY >= thumbRect.top - touchSlopVertPx &&
-			   touchY <= thumbRect.bottom + touchSlopVertPx
+				touchY >= thumbRect.top - touchSlopVertPx &&
+				touchY <= thumbRect.bottom + touchSlopVertPx
 	}
 
 	private fun beginDrag(touchY: Float) {

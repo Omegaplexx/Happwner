@@ -137,6 +137,20 @@ class LinkDropNoteTest {
 		assertTrue("unexpected notes: ${stats.notes}", stats.notes.isEmpty())
 	}
 
+	@Test
+	fun `hysteria2 reads every TLS pin written as an array`() {
+		val first = "EKTm3rlnLYRy2D+cpr6qzhbR2Wx4UOigx0/s9s+db8o="
+		val second = "MDEyMzQ1Njc4OWFiY2RlZg=="
+		val body = """{"outbounds":[{"protocol":"hysteria2",
+			"settings":{"servers":[{"address":"a.example.com","port":443,"password":"pw"}]},
+			"streamSettings":{"security":"tls","tlsSettings":{"pinnedPeerCertSha256":["$first","$second"]}}}]}"""
+		val stats = convert(body)
+		assertTrue("first pin missing: ${stats.text}",
+			stats.text.contains("pinSHA256=" + LinkParams.enc("$first,$second")))
+		assertFalse("pin list should be carried, not dropped: ${stats.notes}",
+			stats.notes.any { it.contains("pinnedPeerCertSha256") })
+	}
+
 	// Shadowsocks over WebSocket is the v2ray-plugin in websocket mode, the same wire format, and
 	// the link carries it as SIP002 carries a plugin; a transport no core can express under the
 	// proxy type is not handed over as a bare link, since that link would connect to nothing.

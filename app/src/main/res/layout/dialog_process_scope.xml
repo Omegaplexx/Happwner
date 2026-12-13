@@ -11,7 +11,7 @@
 		android:layout_height="wrap_content"
 		android:orientation="vertical"
 		android:paddingTop="@dimen/dialog_content_padding_top"
-		android:paddingBottom="@dimen/spacing_small">
+		android:paddingBottom="0dp">
 
 		<TextView
 			android:id="@+id/textProcessLimits"

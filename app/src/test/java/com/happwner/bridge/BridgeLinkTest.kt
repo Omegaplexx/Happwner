@@ -38,6 +38,8 @@ class BridgeLinkTest {
 		assertEquals("ABC-123", parts?.hwid)
 		// The space went out as "+", which reads as a space only when decoded the same way.
 		assertEquals("Happ/4.2.0 (test)", parts?.userAgent)
+		assertEquals("sb_uri_b64", BridgeLink.parse("$loopback/url=https%3A%2F%2Fexample.com&f=sb_uri_b64")?.format)
+		assertEquals("mh", BridgeLink.parseQuery("url=https%3A%2F%2Fexample.com&f=MH").format)
 		val bare = BridgeLink.parse(link)
 		assertEquals(subscription, bare?.url)
 		assertNull(bare?.hwid)
@@ -81,6 +83,23 @@ class BridgeLinkTest {
 		val crafted = BridgeLink.parse("$loopback/$encodedUrl&h=Host%3Aevil&h=x-hwid%3A1&h=x-ok%3A1&h=x-empty%3A")
 		assertEquals(listOf("x-ok" to "1"), crafted?.headers)
 		assertNull(BridgeLink.parse(link.substringBefore("&model="))?.model)
+	}
+
+	@Test
+	fun `first hwid and user agent values win across bridge parameters and header aliases`() {
+		val parts = BridgeLink.parse(
+			"$loopback/$encodedUrl&h=x-hwid%3Afrom-header&hwid=from-param&" +
+				"h=user-agent%3AApp%2F1&ua=App%2F2&h=X-HWID%3Alater&h=User-Agent%3Alater"
+		)
+		assertEquals("from-header", parts?.hwid)
+		assertEquals("App/1", parts?.userAgent)
+		assertNull(parts?.headers)
+
+		val reversed = BridgeLink.parse(
+			"$loopback/$encodedUrl&ua=App%2F3&h=user-agent%3AApp%2F4&hwid=param-first&h=x-hwid%3Aheader-later"
+		)
+		assertEquals("App/3", reversed?.userAgent)
+		assertEquals("param-first", reversed?.hwid)
 	}
 
 	@Test

@@ -302,9 +302,9 @@ private class AnimatedDismissCallback(
 			val right = left + card.width
 			val bottom = top + card.height
 			return event.x < left || event.y < top ||
-				   event.x > right || event.y > bottom
+					event.x > right || event.y > bottom
 		}
 		return event.x < 0 || event.y < 0 ||
-			   event.x > decor.width || event.y > decor.height
+				event.x > decor.width || event.y > decor.height
 	}
 }

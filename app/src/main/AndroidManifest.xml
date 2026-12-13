@@ -45,29 +45,8 @@
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="happ" />
-				<data android:host="add" />
-				<data android:host="crypt" />
-				<data android:host="crypt2" />
-				<data android:host="crypt3" />
-				<data android:host="crypt4" />
-				<data android:host="crypt5" />
-			</intent-filter>
-			<intent-filter>
-				<action android:name="android.intent.action.VIEW" />
-				<category android:name="android.intent.category.DEFAULT" />
-				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="v2raytun" />
-				<data android:host="crypt" />
-				<data android:host="import" />
-			</intent-filter>
-			<intent-filter>
-				<action android:name="android.intent.action.VIEW" />
-				<category android:name="android.intent.category.DEFAULT" />
-				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="incy" />
-				<data android:host="add" />
-				<data android:host="crypt1" />
-				<data android:host="import" />
 			</intent-filter>
 		</activity>
 

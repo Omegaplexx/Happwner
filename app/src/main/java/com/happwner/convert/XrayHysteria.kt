@@ -389,7 +389,8 @@ internal fun hysteriaTls(settings: JSONObject, streamSettings: JSONObject?): Hys
 		sni = firstNonEmpty(tls.xStr("sni"), tls.xStr("serverName"), tls.xStr("server_name"))
 		insecure = tls.xBool("insecure")
 		alpn = tls.xStrList("alpn")
-		pin = tls.xStrOf("pinSHA256", "pinnedPeerCertSha256")
+		pin = firstNonEmpty(tls.xStr("pinSHA256"), tls.xStr("pinnedPeerCertSha256"),
+			tls.xStrList("pinnedPeerCertSha256").joinToString(","))
 		ech = tls.xStr("ech")
 	}
 	sni = firstNonEmpty(sni, settings.xStr("sni"))
@@ -401,7 +402,7 @@ internal fun hysteriaTls(settings: JSONObject, streamSettings: JSONObject?): Hys
 		sni = firstNonEmpty(sni, tlsSettings.xStr("serverName"))
 		if (tlsSettings.xBool("allowInsecure")) insecure = true
 		if (alpn.isEmpty()) alpn = tlsSettings.xStrList("alpn")
-		pin = firstNonEmpty(pin, tlsSettings.xStr("pinnedPeerCertSha256"))
+		pin = firstNonEmpty(pin, tlsSettings.xStrList("pinnedPeerCertSha256").joinToString(","))
 		ech = firstNonEmpty(ech, tlsSettings.xStr("echConfigList"))
 	}
 	return HysteriaTls(sni, insecure, alpn, pin, ech)

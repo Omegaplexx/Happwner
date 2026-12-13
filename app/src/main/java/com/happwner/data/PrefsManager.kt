@@ -26,6 +26,9 @@ object PrefsManager {
 	// The key installations already store the setting under: another would reset it.
 	const val PREF_FORCE_HAPPANION = "force_happlib"
 
+	// The package name Happanion is set to be installed under.
+	const val PREF_COMPANION_PACKAGE = "companion_package"
+
 	// The settings, and the state the app keeps beside them.
 	const val PREF_ADVANCED_MODE = "advanced_mode"
 	const val PREF_ANIM_MODE = "anim_mode"

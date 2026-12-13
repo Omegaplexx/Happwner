@@ -39,7 +39,8 @@ object HappanionBridge {
 	private const val GITHUB_OWNER = "Omegaplexx"
 	private const val GITHUB_REPO = "Happanion"
 	private const val PROJECT_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
-	private val RELEASE = ReleaseSource("$GITHUB_OWNER/$GITHUB_REPO") { pickApk(it, Build.SUPPORTED_ABIS.toList()) }
+	const val REPO = "$GITHUB_OWNER/$GITHUB_REPO"
+	private val RELEASE = ReleaseSource(REPO, pick = { pickApk(it, Build.SUPPORTED_ABIS.toList()) })
 
 	// The one cache folder the FileProvider shares, so an install exposes the APK and nothing else.
 	private const val APK_CACHE_DIR = "happanion"

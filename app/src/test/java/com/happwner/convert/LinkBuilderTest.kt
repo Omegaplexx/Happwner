@@ -136,6 +136,37 @@ class LinkBuilderTest {
 	}
 
 	@Test
+	fun `XHTTP extra is normalized and numeric padding is a string`() {
+		val query = queryOf(link(vless(
+			"""{"network":"xhttp","security":"tls","tlsSettings":{"serverName":"a.example.com"},
+				"xhttpSettings":{"host":"outer","path":"/outer","mode":"stream-up","xPaddingBytes":"900-1400",
+				"noGRPCHeader":true,"extra":{"host":"inner","path":"/inner","mode":"stream-one","xPaddingBytes":120,"xmux":{"maxConnections":2}}}}""")))
+		assertEquals("outer", query["host"])
+		assertEquals("/outer", query["path"])
+		assertEquals("stream-up", query["mode"])
+		assertTrue(query["extra"]!!.contains("\"xPaddingBytes\":\"120\""))
+		assertTrue(query["extra"]!!.contains("\"xmux\""))
+		assertFalse(query["extra"]!!.contains("\"host\""))
+	}
+
+	@Test
+	fun `Hysteria2 URI refuses settings it cannot represent`() {
+		val base = """{"protocol":"hysteria2","settings":{"servers":[{"address":"h.example.com","port":443,"password":"pw"}]},"streamSettings":{"tlsSettings":{"pinnedPeerCertSha256":["PIN-A","PIN-B"]}}}"""
+		assertEquals("", link(base))
+		val masks = """{"protocol":"hysteria2","settings":{"servers":[{"address":"h.example.com","port":443,"password":"pw"}]},"streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"one"}},{"type":"salamander","settings":{"password":"two"}}]}}}"""
+		assertEquals("", link(masks))
+	}
+
+	@Test
+	fun `exact duplicate links are kept once in first-seen order`() {
+		val one = vless("""{"network":"tcp","security":"none"}""")
+		val text = SubscriptionConverter.convert(
+			"""{"outbounds":[$one,$one]}""", jsonToUri = true
+		).trim()
+		assertEquals(1, text.lines().size)
+	}
+
+	@Test
 	fun `an IPv6 address is bracketed`() {
 		// Without the brackets the colons of the address are read as the port
 		// separator and the link does not parse at all.

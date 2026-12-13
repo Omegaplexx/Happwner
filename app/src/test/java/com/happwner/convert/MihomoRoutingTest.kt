@@ -186,6 +186,17 @@ class MihomoRoutingTest {
 	}
 
 	@Test
+	fun `a leading dot suffix stays subdomain-only and has valid Mihomo syntax`() {
+		val yaml = convert(
+			"""{"rules":[]}""",
+			"""{"servers":[{"address":"77.88.8.8","domains":["domain:.download","domain:download"]}]}"""
+		)
+		assertTrue(yaml, yaml.contains("  .download: [77.88.8.8]"))
+		assertTrue(yaml, yaml.contains("  +.download: [77.88.8.8]"))
+		assertFalse(yaml, yaml.contains("+..download"))
+	}
+
+	@Test
 	fun `fakedns turns on fake-ip with the pool it named`() {
 		val yaml = convert(
 			"""{"rules":[]}""",

@@ -486,9 +486,9 @@ object HappCrypto {
 
 		private fun u8ToU32Le(bytes: ByteArray, off: Int): Int {
 			return (bytes[off].toInt() and 0xff)        or
-				   ((bytes[off + 1].toInt() and 0xff) shl 8)  or
-				   ((bytes[off + 2].toInt() and 0xff) shl 16) or
-				   ((bytes[off + 3].toInt() and 0xff) shl 24)
+					((bytes[off + 1].toInt() and 0xff) shl 8)  or
+					((bytes[off + 2].toInt() and 0xff) shl 16) or
+					((bytes[off + 3].toInt() and 0xff) shl 24)
 		}
 
 		private fun u32ToU8Le(out: ByteArray, off: Int, word: Int) {

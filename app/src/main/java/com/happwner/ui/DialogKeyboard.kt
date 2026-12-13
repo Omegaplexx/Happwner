@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.happwner.R
@@ -23,7 +24,9 @@ internal class DialogKeyboard(private val dialog: AlertDialog) {
 	private var goal: Int? = null
 	// The card's height with nothing lifted, as far as it was seen.
 	private var natural = 0
+	private var imeAnimating = false
 	private var waiting: (() -> Unit)? = null
+	private val waitingTimeout = Runnable { runWaiting() }
 	private val gap = dialog.context.resources.getDimensionPixelSize(R.dimen.spacing_small)
 
 	fun attach() {
@@ -31,20 +34,66 @@ internal class DialogKeyboard(private val dialog: AlertDialog) {
 		ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
 			val ime = WindowInsetsCompat.Type.ime()
 			keyboardTop = if (insets.isVisible(ime)) view.rootView.height - insets.getInsets(ime).bottom else null
-			settle()
+			if (!imeAnimating) settle()
 			insets
+		}
+		dialog.window?.decorView?.let { decor ->
+			ViewCompat.setWindowInsetsAnimationCallback(decor,
+				object : WindowInsetsAnimationCompat.Callback(
+					WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE
+				) {
+					private val ime = WindowInsetsCompat.Type.ime()
+
+					override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+						if (animation.typeMask and ime == 0) return
+						imeAnimating = true
+						// Insets progress now drives this padding directly. Stop the
+						// competing animator without firing its completion callback.
+						val previous = glide
+						glide = null
+						goal = null
+						previous?.cancel()
+					}
+
+					override fun onProgress(
+						insets: WindowInsetsCompat,
+						runningAnimations: MutableList<WindowInsetsAnimationCompat>
+					): WindowInsetsCompat {
+						if (runningAnimations.none { it.typeMask and ime != 0 }) return insets
+						val root = content.rootView
+						val bottom = insets.getInsets(ime).bottom
+						keyboardTop = if (insets.isVisible(ime) || bottom > 0) root.height - bottom else null
+						if (padding == 0 && glide == null) dialog.card()?.height?.takeIf { it > 0 }?.let { natural = it }
+						val top = keyboardTop
+						move(if (top != null && takesKeyboard()) wanted(content, top) else 0)
+						return insets
+					}
+
+					override fun onEnd(animation: WindowInsetsAnimationCompat) {
+						if (animation.typeMask and ime == 0) return
+						imeAnimating = false
+						val finalInsets = ViewCompat.getRootWindowInsets(decor)
+						val bottom = finalInsets?.getInsets(ime)?.bottom ?: 0
+						keyboardTop = if (finalInsets?.isVisible(ime) == true && bottom > 0) decor.rootView.height - bottom else null
+						settle()
+						if (padding == 0 && glide == null) runWaiting()
+					}
+				}
+			)
 		}
 	}
 
 	// Runs once the dialog is back down, as the keyboard leaves; at once if it is. A keyboard that never leaves
 	// holds nothing back for long.
 	fun afterDown(action: () -> Unit) {
-		if (padding == 0 && glide == null) return action()
+		if (keyboardTop == null && padding == 0 && glide == null) return action()
 		waiting = action
-		content?.postDelayed(::runWaiting, WAIT_MS)
+		content?.removeCallbacks(waitingTimeout)
+		content?.postDelayed(waitingTimeout, WAIT_MS)
 	}
 
 	private fun runWaiting() {
+		content?.removeCallbacks(waitingTimeout)
 		val action = waiting ?: return
 		waiting = null
 		action()

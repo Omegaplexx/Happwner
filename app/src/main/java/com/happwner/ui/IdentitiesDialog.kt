@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -156,8 +157,13 @@ internal class IdentitiesDialog(
 
 	private fun renderChrome() {
 		val home = pages.home
-		home.findViewById<View>(R.id.identitiesEmpty).isVisible = adapter.items.isEmpty() && editing == null
-		home.findViewById<View>(R.id.identitiesHint).isVisible = adapter.items.isNotEmpty() && !store.hintDone
+		val empty = adapter.items.isEmpty() && editing == null
+		list.isVisible = !empty
+		home.findViewById<View>(R.id.identitiesEmpty).isVisible = empty
+		val hintVisible = adapter.items.isNotEmpty() && !store.hintDone
+		home.findViewById<View>(R.id.identitiesHint).isVisible = hintVisible
+		list.updatePadding(bottom = if (hintVisible) 0 else
+			list.resources.getDimensionPixelSize(R.dimen.spacing_tiny))
 		add.isVisible = !managing && editing == null
 		delete.isVisible = managing
 		delete.isEnabled = chosen.isNotEmpty()
@@ -194,7 +200,12 @@ internal class IdentitiesDialog(
 		refreshRows(fadeTools = true)
 	}
 
-	private fun morphWhenDown() = lift.afterDown { if (dialog.isShowing) morph() }
+	// Start the page-height transition at once. DialogKeyboard animates content
+	// insets independently; CardBox tracks the card as both geometries move.
+	private fun morphAlongsideKeyboard() {
+		if (!dialog.isShowing) return
+		pages.morphHome(wantsButtons(), animated = true, change = ::render)
+	}
 
 	// The line being typed in lies wholly in the list.
 	private fun showEdited() {
@@ -206,20 +217,6 @@ internal class IdentitiesDialog(
 		if (by == 0) return
 		list.scrollBy(0, by)
 		scrolledForEdit += by
-	}
-
-	// What the typing scrolled is scrolled back as the dialog comes down: a list scrolled past a row is no taller
-	// than what it holds from there, and would jump to its height once it is back at the top.
-	private fun scrollBack() {
-		val back = scrolledForEdit.coerceIn(0, maxOf(0, list.computeVerticalScrollOffset()))
-		scrolledForEdit = 0
-		if (back == 0) return
-		if (activity.skipProgrammaticAnimations()) return list.scrollBy(0, -back)
-		val mode = activity.animMode()
-		list.smoothScrollBy(
-			0, -back, curveFor(mode, materialStandard),
-			activity.stateChangeDuration(R.integer.duration_standard_transition).toInt()
-		)
 	}
 
 	// Anything but the typing ends it first, and is otherwise left undone.
@@ -263,22 +260,26 @@ internal class IdentitiesDialog(
 		when {
 			edit.id != null -> refreshNow()
 			closesAfterAdd -> dialog.dismissAnimated()
-			else -> morphWhenDown()
+			else -> morphAlongsideKeyboard()
 		}
 	}
 
 	private fun cancelEdit() {
 		val wasNew = editing?.id == null
 		finishEdit()
-		if (wasNew) morphWhenDown() else refreshNow()
+		if (wasNew) morphAlongsideKeyboard() else refreshNow()
 	}
 
 	private fun finishEdit() {
 		editing = null
 		list.findFocus()?.clearFocus()
 		list.hideKeyboard()
-		pages.takeKeyboard(false)
-		scrollBack()
+		// Keep the window's IME participation until its closing insets arrive.
+		// Changing ALT_FOCUSABLE_IM here can make those insets disappear abruptly.
+		val back = scrolledForEdit.coerceIn(0, maxOf(0, list.computeVerticalScrollOffset()))
+		scrolledForEdit = 0
+		if (back != 0) list.scrollBy(0, -back)
+		lift.afterDown { if (dialog.isShowing) pages.takeKeyboard(false) }
 	}
 
 	private fun startManaging() {
@@ -356,11 +357,14 @@ internal class IdentitiesDialog(
 		private val radio: MaterialRadioButton = view.findViewById(R.id.identityRadio)
 		private val check: MaterialCheckBox = view.findViewById(R.id.identityCheck)
 		private val name: TextView = view.findViewById(R.id.identityName)
+		private val placeholder: TextView = view.findViewById(R.id.identityNamePlaceholder)
 		private val field: EditText = view.findViewById(R.id.identityNameEdit)
 		private val tools: View = view.findViewById(R.id.identityTools)
 
 		init {
 			tintAccent(field)
+			// Keep the caret above the separate, low-contrast placeholder label.
+			field.bringToFront()
 			view.setOnClickListener {
 				if (busy()) return@setOnClickListener
 				val item = item() ?: return@setOnClickListener
@@ -380,7 +384,10 @@ internal class IdentitiesDialog(
 				if (!busy()) item()?.let(::startRename)
 			}
 			setUpHandle(view.findViewById(R.id.identityMove))
-			field.doAfterTextChanged { edit()?.text = it.toString() }
+			field.doAfterTextChanged {
+				edit()?.text = it.toString()
+				placeholder.isVisible = edit() != null && it.isNullOrEmpty()
+			}
 			field.setOnEditorActionListener { _, actionId, _ ->
 				if (actionId != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
 				commit()
@@ -419,6 +426,7 @@ internal class IdentitiesDialog(
 			name.isVisible = edit == null
 			field.isVisible = edit != null
 			if (edit != null && field.text.toString() != edit.text) field.setText(edit.text)
+			placeholder.isVisible = edit != null && field.text.isEmpty()
 			radio.isVisible = !managing
 			check.isVisible = managing
 			val toolsOn = managing && edit == null

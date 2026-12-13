@@ -416,7 +416,13 @@ internal object MihomoRouting {
 		return when {
 			trimmedEntry.isEmpty() -> null
 			trimmedEntry.startsWith("full:") -> trimmedEntry.removePrefix("full:")
-			trimmedEntry.startsWith("domain:") -> "+." + trimmedEntry.removePrefix("domain:")
+			trimmedEntry.startsWith("domain:") -> {
+				val suffix = trimmedEntry.removePrefix("domain:")
+				// Xray's `domain:.example` matches names ending in `.example` but not the
+				// apex `example`. Mihomo spells that subdomain-only wildcard as `.example`;
+				// `+..example` is invalid (empty DNS label), while `+.example` changes meaning.
+				if (suffix.startsWith('.')) suffix else "+.$suffix"
+			}
 			trimmedEntry.startsWith("geosite:") -> "geosite:" + trimmedEntry.removePrefix("geosite:")
 			trimmedEntry.startsWith("regexp:") || trimmedEntry.startsWith("ext:") ||
 				trimmedEntry.startsWith("keyword:") -> null

@@ -19,6 +19,8 @@ import androidx.core.view.allViews
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.RecyclerView
 import com.happwner.R
+import com.happwner.companion.CompanionApp
+import com.happwner.companion.CompanionSession
 import com.happwner.patcher.InstalledApp
 import com.happwner.patcher.PatchSession
 import com.happwner.patcher.PatchSource
@@ -161,6 +163,32 @@ class PatcherDialogTest {
 	private fun installed(packageName: String) = PatchSource.Installed(
 		InstalledApp(packageName, "Alpha", "7.2", listOf(File(folder, "base.apk")), 0L)
 	)
+
+	@Test
+	fun `an installed Happanion locks the application field to its actual package`() {
+		val target = CompanionApp.targets.first()
+		val packageInfo = PackageInfo().apply {
+			packageName = target.packageName
+			applicationInfo = ApplicationInfo().apply {
+				packageName = target.packageName
+				metaData = Bundle().apply { putString("com.happanion.FLAVOR", "redirect") }
+			}
+		}
+		shadowOf(RuntimeEnvironment.getApplication().packageManager).installPackage(packageInfo)
+		val show = settings.javaClass.getDeclaredMethod("showHappanionDialog")
+		show.isAccessible = true
+		show.invoke(settings)
+		idle(400)
+		val dialog = current()!!
+		val field = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		assertEquals(target.packageName, field.text.toString())
+		assertFalse(field.isEnabled)
+		assertFalse(field.isFocusable)
+		assertEquals(
+			activity.getString(R.string.btn_uninstall),
+			dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString()
+		)
+	}
 
 	@Test
 	fun `a launchable app gets a dialog with Details, OK and Launch left to right, and Launch opens it`() {
@@ -320,9 +348,64 @@ class PatcherDialogTest {
 		controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
 	}
 
-	private fun progressDialog(): AlertDialog? = field(settings, "patchProgressDialog")
+	private fun progressDialog(): AlertDialog? = field(settings, "progressDialog")
 
 	private fun progressText() = progressDialog()!!.findViewById<TextView>(android.R.id.message)!!.text.toString()
+
+	@Test
+	fun `a short progress message balances its bottom gap against the title inset`() {
+		PatchSession.simulate(PatchSession.Progress.Patching)
+		idle(400)
+		val dialog = progressDialog()!!
+		val message = dialog.findViewById<TextView>(android.R.id.message)!!
+		val panel = dialog.findViewById<View>(androidx.appcompat.R.id.contentPanel)!!
+		val spacer = dialog.findViewById<View>(androidx.appcompat.R.id.textSpacerNoButtons)!!
+		val title = dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)!!
+		val card = dialog.card()!!
+		val lineBounds = android.graphics.Rect()
+		title.layout.getLineBounds(0, lineBounds)
+		val messageLine = android.graphics.Rect()
+		message.layout.getLineBounds(message.lineCount - 1, messageLine)
+		val titleLocation = IntArray(2)
+		val cardLocation = IntArray(2)
+		val messageLocation = IntArray(2)
+		val panelLocation = IntArray(2)
+		title.getLocationOnScreen(titleLocation)
+		card.getLocationOnScreen(cardLocation)
+		message.getLocationOnScreen(messageLocation)
+		panel.getLocationOnScreen(panelLocation)
+		val titleTopGap = titleLocation[1] + lineBounds.top - cardLocation[1]
+		val expectedPanelHeight = messageLocation[1] - panelLocation[1] + messageLine.bottom + titleTopGap
+		val gap = (2f * activity.resources.displayMetrics.density + 0.5f).toInt()
+		assertEquals(gap, spacer.height)
+		assertEquals(expectedPanelHeight, panel.minimumHeight)
+		assertEquals("space below the state equals the title's top inset",
+			titleTopGap, panelLocation[1] + panel.height - messageLocation[1] - messageLine.bottom)
+	}
+
+	@Test
+	fun `companion install takes over the shared progress dialog without creating a second window`() {
+		PatchSession.simulate(PatchSession.Progress.Patching)
+		idle(400)
+		val dialog = progressDialog()!!
+		val showCompanion = settings.javaClass.getDeclaredMethod(
+			"showCompanionProgress", CompanionSession.Progress::class.java
+		)
+		showCompanion.isAccessible = true
+		showCompanion.invoke(settings, CompanionSession.Progress.Downloading(1L shl 20, 4L shl 20))
+		idle(100)
+		assertTrue(dialog.isShowing)
+		assertTrue("the same window is reused", progressDialog() === dialog)
+		assertEquals(activity.getString(R.string.dialog_title_installing),
+			dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)!!.text.toString())
+		assertEquals(activity.getString(R.string.status_companion_downloading_progress, "1.0", "4.0", 25),
+			dialog.findViewById<TextView>(android.R.id.message)!!.text.toString())
+		showCompanion.invoke(settings, CompanionSession.Progress.Preparing)
+		idle(100)
+		assertEquals(activity.getString(R.string.status_companion_manifest), progressText())
+		showCompanion.invoke(settings, null)
+		idle(100)
+	}
 
 	@Test
 	fun `a run shows its progress, and Back on that dialog cancels it`() {

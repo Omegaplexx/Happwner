@@ -206,8 +206,8 @@ class CarriedAndReportedTest {
 	fun `the TLS cipher list and curves cross over`() {
 		val cfg = convert(
 			"""{"outbounds":[${proxy("""{"network":"tcp","security":"tls","tlsSettings":{
-               "serverName":"a.example.com","cipherSuites":"TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384",
-               "curvePreferences":["X25519","P256"]}}""".trimIndent().replace("\n", ""))}]}"""
+				"serverName":"a.example.com","cipherSuites":"TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384",
+				"curvePreferences":["X25519","P256"]}}""".trimIndent().replace("\n", ""))}]}"""
 		)
 		val tls = outbound(cfg, "vless").getJSONObject("tls")
 		val suites = tls.getJSONArray("cipher_suites")
@@ -223,8 +223,8 @@ class CarriedAndReportedTest {
 		// where the other was meant would pin the wrong value and fail every handshake.
 		val result = stats(
 			"""{"outbounds":[${proxy("""{"network":"tcp","security":"tls","tlsSettings":{
-               "serverName":"a.example.com",
-               "pinnedPeerCertSha256":"deadbeef"}}""".trimIndent().replace("\n", ""))}]}"""
+				"serverName":"a.example.com",
+				"pinnedPeerCertSha256":"deadbeef"}}""".trimIndent().replace("\n", ""))}]}"""
 		)
 		val cfg = JSONObject(result.text)
 		assertFalse("must not be written as a public-key pin",
@@ -246,8 +246,8 @@ class CarriedAndReportedTest {
 	fun `dropped transport options are named`() {
 		val result = stats(
 			"""{"outbounds":[${proxy("""{"network":"ws","security":"tls",
-               "tlsSettings":{"serverName":"a.example.com"},
-               "wsSettings":{"path":"/w","heartbeatPeriod":30}}""".trimIndent().replace("\n", ""))}]}"""
+				"tlsSettings":{"serverName":"a.example.com"},
+				"wsSettings":{"path":"/w","heartbeatPeriod":30}}""".trimIndent().replace("\n", ""))}]}"""
 		)
 		assertTrue("the heartbeat has no equivalent and should be reported: ${result.notes}",
 			result.notes.any { it.contains("heartbeatPeriod") })
@@ -258,7 +258,7 @@ class CarriedAndReportedTest {
 		// The line walk never sees a multi-line document whole, so the body is read as one value
 		// first: an unsupported document is counted and explained the same as on one line.
 		val body = """{"outbounds":[${proxy("""{"network":"xhttp","security":"tls",
-            "tlsSettings":{"serverName":"a.example.com"},"xhttpSettings":{"path":"/x"}}"""
+			"tlsSettings":{"serverName":"a.example.com"},"xhttpSettings":{"path":"/x"}}"""
 			.trimIndent().replace("\n", ""))}]}"""
 		val oneLine = stats(body)
 		val pretty = stats(JSONObject(body).toString(2))

@@ -10,7 +10,7 @@
 		android:layout_height="wrap_content"
 		android:paddingHorizontal="@dimen/dialog_message_padding"
 		android:paddingTop="@dimen/dialog_content_padding_top"
-		android:paddingBottom="@dimen/spacing_normal"
+		android:paddingBottom="@dimen/spacing_small"
 		android:textColor="@color/text_secondary"
 		android:textSize="@dimen/text_size_secondary"
 		android:lineSpacingExtra="2dp" />
