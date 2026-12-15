@@ -14,11 +14,11 @@ import com.happwner.data.PrefsManager
 import com.happwner.data.SettingsProvider
 
 internal class ProcessIpc(
-    private val runtime: HookRuntimeState,
-    private val modulePackage: String,
-    private val settingsUri: android.net.Uri,
-    private val isAppPatched: (Context) -> Boolean,
-    private val onCacheUpdated: () -> Unit
+	private val runtime: HookRuntimeState,
+	private val modulePackage: String,
+	private val settingsUri: android.net.Uri,
+	private val isAppPatched: (Context) -> Boolean,
+	private val onCacheUpdated: () -> Unit
 ) {
 	fun initialize(context: Context) {
 		runtime.appIsPatched = isAppPatched(context)

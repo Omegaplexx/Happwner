@@ -48,6 +48,10 @@
 				<data android:scheme="v2raytun" />
 				<data android:scheme="incy" />
 			</intent-filter>
+			<intent-filter>
+				<action android:name="com.happwner.action.IMPORT_LINK" />
+				<category android:name="android.intent.category.DEFAULT" />
+			</intent-filter>
 		</activity>
 
 		<activity

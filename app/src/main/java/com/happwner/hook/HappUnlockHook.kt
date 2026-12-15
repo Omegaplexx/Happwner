@@ -12,9 +12,9 @@ import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class HappUnlockHook(
-    private val classLoader: ClassLoader,
-    private val runtime: HookRuntimeState,
-    private val guard: HookGuard
+	private val classLoader: ClassLoader,
+	private val runtime: HookRuntimeState,
+	private val guard: HookGuard
 ) {
 	// Clears Happ's _hideSettings via a behavioural probe, without hardcoding method names.
 	fun install(classLoader: ClassLoader) {

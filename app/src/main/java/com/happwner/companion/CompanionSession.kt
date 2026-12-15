@@ -68,6 +68,7 @@ object CompanionSession {
 
 	// Main thread only.
 	private var app: Context? = null
+	private var targetPackage: String? = null
 	private var repacked: File? = null
 	private var job: Job? = null
 	@Volatile private var lastProgressMs = 0L
@@ -82,6 +83,7 @@ object CompanionSession {
 		progressState.value = Progress.Downloading()
 		val appContext = context.applicationContext
 		app = appContext
+		targetPackage = packageName
 		job = scope.launch {
 			lastProgressMs = 0L
 			val downloaded = ReleaseDownloader.downloadLatest(appContext, source, DOWNLOAD_NAME) { downloaded, total ->
@@ -152,7 +154,6 @@ object CompanionSession {
 		val context = app ?: return
 		val name = removals.firstOrNull() ?: return
 		if (LSPortableRunner.isInstalled(context, name)) return end(null)
-		InstalledApps.invalidate()
 		removals.removeFirst()
 		proceed()
 	}
@@ -167,10 +168,7 @@ object CompanionSession {
 		val file = repacked ?: return
 		scope.launch {
 			try {
-				ApkInstaller.install(context, listOf(file), confirm = { requestQueue.trySend(PatchSession.Request.Confirm(it)) }) { outcome, message ->
-					InstalledApps.invalidate()
-					end(if (outcome == ApkInstaller.Outcome.FAILED) Failure.Install(message) else null)
-				}
+				ApkInstaller.install(context, listOf(file), confirm = { requestQueue.trySend(PatchSession.Request.Confirm(it)) }, ::installed)
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -179,9 +177,32 @@ object CompanionSession {
 		}
 	}
 
+	private fun installed(outcome: ApkInstaller.Outcome, message: String?) {
+		when (outcome) {
+			ApkInstaller.Outcome.INSTALLED -> {
+				val context = app ?: return end(null)
+				val packageName = targetPackage ?: return end(null)
+				// Hold the session busy until the confirmed package snapshot reflects the new APK.
+				// This avoids briefly showing Install against a stale pre-install snapshot.
+				scope.launch {
+					try {
+						InstalledApps.refreshIfPackageStateDiffers(context, packageName, shouldBeInstalled = true)
+					} catch (_: Exception) {
+						// The package broadcast can retry a transient PackageManager read failure.
+					} finally {
+						end(null)
+					}
+				}
+			}
+			ApkInstaller.Outcome.CANCELLED -> end(null)
+			ApkInstaller.Outcome.FAILED -> end(Failure.Install(message))
+		}
+	}
+
 	private fun end(failure: Failure?) {
 		app?.let(::cleanupCache)
 		job = null
+		targetPackage = null
 		repacked = null
 		removals.clear()
 		progressState.value = null

@@ -29,6 +29,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -49,6 +52,11 @@ data class InstalledApp(
 // The person's own apps, read off the main thread by a small low-priority pool so that reading
 // them in advance never competes with the screen.
 object InstalledApps {
+	// A refresh keeps the last confirmed list: an unknown or in-flight read is not an uninstall.
+	data class State(val apps: List<InstalledApp>? = null, val refreshing: Boolean = false)
+
+	private val stateFlow = MutableStateFlow(State())
+	val state: StateFlow<State> = stateFlow.asStateFlow()
 
 	internal val dispatcher = Executors.newFixedThreadPool(2) { task ->
 		Thread({
@@ -59,11 +67,10 @@ object InstalledApps {
 
 	private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 	private var latest: Deferred<List<InstalledApp>>? = null
-	@Volatile private var snapshot: List<InstalledApp>? = null
 	private var generation = 0
 	private val watchingPackages = AtomicBoolean(false)
 
-	fun cached(): List<InstalledApp>? = snapshot
+	fun cached(): List<InstalledApp>? = state.value.apps
 
 	// Both dialogs and the picker share an in-flight or completed read.
 	@Synchronized
@@ -73,7 +80,7 @@ object InstalledApps {
 	fun invalidate() {
 		generation++
 		latest = null
-		snapshot = null
+		stateFlow.value = State()
 	}
 
 	// Starts reading the list afresh; the warm-up and the list page then share this one read.
@@ -81,13 +88,54 @@ object InstalledApps {
 	fun refresh(context: Context): Deferred<List<InstalledApp>> {
 		val app = context.applicationContext
 		val version = ++generation
-		snapshot = null
+		stateFlow.value = state.value.copy(refreshing = true)
 		return scope.async {
-			watchPackages(app)
-			read(app).also { apps ->
-				synchronized(this@InstalledApps) { if (generation == version) snapshot = apps }
+			try {
+				watchPackages(app)
+				read(app).also { apps ->
+					synchronized(this@InstalledApps) { if (generation == version) stateFlow.value = State(apps) }
+				}
+			} catch (e: Exception) {
+				synchronized(this@InstalledApps) { if (generation == version) latest = null }
+				throw e
+			} finally {
+				synchronized(this@InstalledApps) {
+					if (generation == version) stateFlow.value = state.value.copy(refreshing = false)
+				}
 			}
 		}.also { latest = it }
+	}
+
+	suspend fun refreshIfPackageStateDiffers(
+		context: Context,
+		packageName: String,
+		shouldBeInstalled: Boolean
+	) {
+		var read = synchronized(this) {
+			latest?.takeIf { state.value.refreshing }
+		} ?: run {
+			val confirmed = state.value.apps
+			if (confirmed != null && confirmed.any { it.packageName == packageName && it.isCompanion } == shouldBeInstalled) {
+				return
+			}
+			refresh(context)
+		}
+		// First await any package broadcast already refreshing the cache. Only rescan if that
+		// confirmed snapshot still does not show the expected install/uninstall result.
+		repeat(2) { attempt ->
+			try {
+				read.await()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (_: Exception) {
+				// One fresh scan below gets a chance to recover a transient PackageManager error.
+			}
+			val confirmed = state.value.apps
+			if (confirmed != null && confirmed.any { it.packageName == packageName && it.isCompanion } == shouldBeInstalled) {
+				return
+			}
+			if (attempt == 0) read = refresh(context)
+		}
 	}
 
 	// An empty list if the read failed: the page then says nothing was found.
@@ -119,10 +167,18 @@ object InstalledApps {
 		}
 		ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
 			override fun onReceive(context: Context, intent: Intent) {
-				invalidate()
-				preload(context)
+				onPackagesChanged(context, intent.action, intent.getBooleanExtra(Intent.EXTRA_REPLACING, false))
 			}
 		}, filter, ContextCompat.RECEIVER_EXPORTED)
+	}
+
+	internal fun onPackagesChanged(context: Context, action: String?, replacing: Boolean) {
+		// An update sends REMOVED and ADDED before REPLACED. Read only its final state, not the
+		// temporary gap in which the previous APK has gone but the replacement is not ready.
+		if (replacing && (action == Intent.ACTION_PACKAGE_REMOVED || action == Intent.ACTION_PACKAGE_ADDED)) return
+		// A read already in flight may predate this event. Start a newer generation so a
+		// change delivered during a scan cannot be lost; older results cannot overwrite it.
+		refresh(context)
 	}
 
 	private suspend fun read(context: Context): List<InstalledApp> = coroutineScope {

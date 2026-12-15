@@ -5,6 +5,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.DialogInterface
@@ -120,9 +121,9 @@ class SettingsFragment : Fragment() {
 	// The same for the patcher dialog.
 	private var patcherPage: String? = null
 	private var companionPages: DialogPages? = null
-	private var companionAppsJob: Job? = null
 	private var companionApps: List<InstalledApp>? = null
 	private var companionUninstallPending = false
+	private var pendingCompanionRemoval: String? = null
 
 	// Runs the tick's colour across, and is kept so a second tick cancels the first.
 	private var checkboxTintAnimator: ValueAnimator? = null
@@ -223,11 +224,6 @@ class SettingsFragment : Fragment() {
 		if (!isHidden) {
 			registerPrefsListener()
 			refreshDynamicState()
-			// Coming back from the system installer/uninstaller lands here.
-			if (companionUninstallPending) {
-				companionUninstallPending = false
-				InstalledApps.invalidate()
-			}
 			refreshHappanionDialogIfShowing()
 		}
 	}
@@ -361,20 +357,17 @@ class SettingsFragment : Fragment() {
 		prefsListenerRegistered = false
 	}
 
-	// Called from onResume - installs/uninstalls don't touch prefs, so nothing else catches this.
+	// Rendering only: the startup read and package events own detection, not opening this dialog.
 	private fun refreshHappanionDialogIfShowing() {
 		val dialog = currentDialog ?: return
 		if (currentDialogTag != DIALOG_HAPPANION || !dialog.isShowing) return
 		val pages = companionPages ?: return
-		companionAppsJob?.cancel()
-		val ctx = pages.home.context.applicationContext
-		companionAppsJob = viewLifecycleOwner.lifecycleScope.launch {
-			val apps = InstalledApps.list(ctx)
-			if (companionPages !== pages || currentDialog !== dialog) return@launch
-			companionApps = apps
+		// Keep the confirmed label during a reinstall and while a fresh snapshot is being read.
+		if (!CompanionSession.busy.value && !InstalledApps.state.value.refreshing) {
+			companionApps = InstalledApps.cached()
 			bindCompanionPackageField(pages.home, pages)
-			applyHappanionInstallButton(dialog)
 		}
+		applyHappanionInstallButton(dialog)
 	}
 
 	private fun refreshDynamicState() {
@@ -757,6 +750,25 @@ class SettingsFragment : Fragment() {
 		ActivityResultContracts.StartActivityForResult()
 	) { CompanionSession.uninstalled() }
 
+	private val companionRemoveLauncher = registerForActivityResult(
+		ActivityResultContracts.StartActivityForResult()
+	) { result ->
+		companionUninstallPending = false
+		val removedPackage = pendingCompanionRemoval
+		pendingCompanionRemoval = null
+		if (result.resultCode == Activity.RESULT_OK) {
+			context?.let { ctx ->
+				viewLifecycleOwner.lifecycleScope.launch {
+					removedPackage?.let {
+						InstalledApps.refreshIfPackageStateDiffers(ctx, it, shouldBeInstalled = false)
+					}
+					refreshHappanionDialogIfShowing()
+				}
+			}
+		}
+		refreshHappanionDialogIfShowing()
+	}
+
 	private fun showPatcherDialog(page: String? = null) {
 		if (alreadyShowing(DIALOG_PATCHER)) return
 		val act = activity ?: return
@@ -1094,6 +1106,7 @@ class SettingsFragment : Fragment() {
 	private fun followCompanionSession() {
 		viewLifecycleOwner.lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+				launch { InstalledApps.state.collect { refreshHappanionDialogIfShowing() } }
 				launch { CompanionSession.busy.collect { refreshHappanionDialogIfShowing() } }
 				launch { CompanionSession.progress.collect(::showCompanionProgress) }
 				launch { CompanionSession.failure.collect { showCompanionFailure() } }
@@ -1122,14 +1135,17 @@ class SettingsFragment : Fragment() {
 		if (alreadyShowing(DIALOG_HAPPANION)) return
 		val act = activity ?: return
 		val title = fromHtml(getString(R.string.setting_header_happanion))
-		companionApps = InstalledApps.cached()
+		if (!CompanionSession.busy.value || companionApps == null) companionApps = InstalledApps.cached()
 		val pages = DialogPages(act, title) {
 			layoutInflater.inflate(R.layout.dialog_happanion, it, false)
 		}
 		companionPages = pages
 		val dialogView = pages.home
 		bindCompanionPackageField(dialogView, pages)
-		dialogView.findViewById<TextView>(R.id.textCompanionInfo).text = fromHtml(getString(R.string.msg_companion_info))
+		dialogView.findViewById<TextView>(R.id.textCompanionInfo).apply {
+			setHtmlText(R.string.msg_companion_info)
+			movementMethod = LinkMovementMethod.getInstance()
+		}
 
 		// The label and listener are set again in applyHappanionInstallButton once the dialog
 		// exists, so returning from the uninstaller swaps "Uninstall" for "Install" in place.
@@ -1146,11 +1162,8 @@ class SettingsFragment : Fragment() {
 		dialog.setOnExternalDismissListener {
 			if (companionPages === pages) {
 				companionPages = null
-				companionAppsJob?.cancel()
 			}
-			patcherWarmupJob?.cancel()
 		}
-		warmUpInstalledApps(act.applicationContext)
 	}
 
 	// An installed Happanion is authoritative; otherwise use the last choice or the common default.
@@ -1233,18 +1246,26 @@ class SettingsFragment : Fragment() {
 		val installed = companionApps?.any { it.packageName == packageName && it.isCompanion } == true
 
 		button.text = fromHtml(getString(if (installed) R.string.btn_uninstall else R.string.btn_install))
-		button.isEnabled = companionApps != null && !CompanionSession.busy.value
+		button.isEnabled = companionApps != null && !InstalledApps.state.value.refreshing &&
+			!CompanionSession.busy.value && !companionUninstallPending
 		button.setOnClickListener {
+			if (!button.isEnabled) return@setOnClickListener
 			val packageName = companionPackage(ctx)
 			if (companionApps?.any { it.packageName == packageName && it.isCompanion } == true) {
-				// Off until onResume enables it again, so a double tap opens the uninstaller once.
+				// Off until the activity result arrives, so a double tap opens the uninstaller once.
 				button.isEnabled = false
 				try {
 					companionUninstallPending = true
-					startActivity(LSPortableRunner.uninstallIntent(packageName))
-				} catch (_: Throwable) {
+					pendingCompanionRemoval = packageName
+					companionRemoveLauncher.launch(LSPortableRunner.uninstallIntent(packageName))
+				} catch (_: ActivityNotFoundException) {
 					companionUninstallPending = false
-					button.isEnabled = true
+					pendingCompanionRemoval = null
+					applyHappanionInstallButton(dialog)
+				} catch (_: SecurityException) {
+					companionUninstallPending = false
+					pendingCompanionRemoval = null
+					applyHappanionInstallButton(dialog)
 				}
 			} else {
 				button.isEnabled = false

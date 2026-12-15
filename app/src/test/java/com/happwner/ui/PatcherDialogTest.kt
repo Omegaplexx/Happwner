@@ -1,5 +1,7 @@
 package com.happwner.ui
 
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Bundle
@@ -22,6 +24,7 @@ import com.happwner.R
 import com.happwner.companion.CompanionApp
 import com.happwner.companion.CompanionSession
 import com.happwner.data.PrefsManager
+import com.happwner.patcher.ApkInstaller
 import com.happwner.patcher.InstalledApp
 import com.happwner.patcher.InstalledApps
 import com.happwner.patcher.PatchSession
@@ -34,11 +37,14 @@ import com.happwner.ui.UiTestSupport.key
 import com.happwner.ui.UiTestSupport.settle
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -92,6 +98,7 @@ class PatcherDialogTest {
 	@After
 	fun tearDown() {
 		PatchSession.reset()
+		if (CompanionSession.busy.value) finishCompanionInstall(ApkInstaller.Outcome.CANCELLED)
 		CompanionSession.failure.value?.let(CompanionSession::acknowledge)
 		current()?.dismiss()
 		controller.pause().stop().destroy()
@@ -202,9 +209,32 @@ class PatcherDialogTest {
 	}
 
 	private fun openCompanion(): AlertDialog {
-		settings.javaClass.getDeclaredMethod("showHappanionDialog").apply { isAccessible = true }.invoke(settings)
+		settings.requireView().findViewById<View>(R.id.itemHappanion).performClick()
 		idle(400)
 		return current()!!
+	}
+
+	private fun appsState() = field<MutableStateFlow<InstalledApps.State>>(InstalledApps, "stateFlow")
+
+	private fun beginCompanionInstall(packageName: String? = null) {
+		CompanionSession.javaClass.getDeclaredField("app").apply { isAccessible = true }
+			.set(CompanionSession, activity.applicationContext)
+		field<MutableStateFlow<Boolean>>(CompanionSession, "busyState").value = true
+		CompanionSession.javaClass.getDeclaredField("targetPackage").apply { isAccessible = true }
+			.set(CompanionSession, packageName)
+		idle(100)
+	}
+
+	// Deliver the same terminal callback as ApkInstaller, without a network download or an APK install.
+	private fun finishCompanionInstall(outcome: ApkInstaller.Outcome) {
+		CompanionSession.javaClass.getDeclaredMethod("installed", ApkInstaller.Outcome::class.java, String::class.java)
+			.apply { isAccessible = true }.invoke(CompanionSession, outcome, null)
+		idle(100)
+	}
+
+	private fun packageEvent(action: String, replacing: Boolean = false) {
+		InstalledApps.onPackagesChanged(activity, action, replacing)
+		idle(100)
 	}
 
 	private fun chooseCompanionInstalled(dialog: AlertDialog) {
@@ -234,7 +264,7 @@ class PatcherDialogTest {
 		idle(600)
 		assertEquals("Alpha", input.text.toString())
 		assertEquals("com.example.alpha", PrefsManager.getSafePrefs(activity).getString(PrefsManager.PREF_COMPANION_PACKAGE, null))
-		settings.javaClass.getDeclaredMethod("refreshHappanionDialogIfShowing").apply { isAccessible = true }.invoke(settings)
+		controller.pause().resume()
 		assertEquals("Alpha", input.text.toString())
 		val name = settings.javaClass.getDeclaredMethod("companionPackage", android.content.Context::class.java).apply { isAccessible = true }
 		assertEquals("com.example.alpha", name.invoke(settings, activity))
@@ -275,34 +305,140 @@ class PatcherDialogTest {
 
 	@Test
 	fun `opening the companion uses the startup app snapshot`() {
-		InstalledApps.invalidate()
 		val first = InstalledApps.preload(activity)
+		val snapshot = InstalledApps.cached()
 		val dialog = openCompanion()
+		assertSame(snapshot, field<List<InstalledApp>?>(settings, "companionApps"))
 		assertNull(appList(dialog))
 		dialog.dismiss()
 		idle(100)
 		openCompanion()
-		org.junit.Assert.assertSame(first, InstalledApps.preload(activity))
+		assertSame(first, InstalledApps.preload(activity))
 		current()!!.dismiss()
 		idle(100)
 		openPatcher()
-		org.junit.Assert.assertSame(first, InstalledApps.preload(activity))
+		assertSame(first, InstalledApps.preload(activity))
 	}
 
 	@Test
-	fun `the companion window opens without starting another app read`() {
+	fun `the companion observes the startup read without starting another one and enables Install when ready`() {
 		InstalledApps.invalidate()
-		val pending = kotlinx.coroutines.CompletableDeferred<List<InstalledApp>>()
+		val pending = CompletableDeferred<List<InstalledApp>>()
 		InstalledApps.javaClass.getDeclaredField("latest").apply { isAccessible = true }.set(InstalledApps, pending)
-		settings.javaClass.getDeclaredMethod("showHappanionDialog").apply { isAccessible = true }.invoke(settings)
-		idle(400)
-		val dialog = current()!!
+		appsState().value = InstalledApps.State(refreshing = true)
+		val dialog = openCompanion()
 		assertTrue(dialog.isShowing)
 		assertFalse(pending.isCompleted)
 		assertFalse(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
+		assertSame(pending, InstalledApps.preload(activity))
 		pending.complete(emptyList())
+		appsState().value = InstalledApps.State(emptyList())
 		idle(400)
-		assertFalse(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
+		assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
+		assertSame(dialog, current())
+	}
+
+	@Test
+	fun `cancelling the system install prompt re-enables Install in the same dialog without invalidating apps`() {
+		val snapshot = InstalledApps.cached()
+		val read = InstalledApps.preload(activity)
+		val dialog = openCompanion()
+		val install = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+		assertTrue(install.isEnabled)
+		beginCompanionInstall()
+		assertFalse(install.isEnabled)
+		controller.pause().resume()
+		finishCompanionInstall(ApkInstaller.Outcome.CANCELLED)
+		assertFalse(CompanionSession.busy.value)
+		assertTrue(install.isEnabled)
+		assertEquals(activity.getString(R.string.btn_install), install.text.toString())
+		assertSame(snapshot, InstalledApps.cached())
+		assertSame(read, InstalledApps.preload(activity))
+		assertSame(dialog, current())
+	}
+
+	@Test
+	fun `a refresh keeps the confirmed Uninstall label and a cancelled reinstall adopts only its final snapshot`() {
+		val target = CompanionApp.targets.first()
+		val snapshot = InstalledApps.cached()!! + InstalledApp(target.packageName, "Happanion", "1.0",
+			listOf(File(folder, "base.apk")), 0L, isCompanion = true)
+		appsState().value = InstalledApps.State(snapshot)
+		val dialog = openCompanion()
+		val button = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+		val uninstall = activity.getString(R.string.btn_uninstall)
+		assertEquals(uninstall, button.text.toString())
+		appsState().value = InstalledApps.State(snapshot, refreshing = true)
+		idle(100)
+		assertEquals(uninstall, button.text.toString())
+		assertFalse(button.isEnabled)
+		beginCompanionInstall()
+		appsState().value = InstalledApps.State(emptyList())
+		idle(100)
+		assertEquals("no temporary Install label while replacing", uninstall, button.text.toString())
+		assertFalse(button.isEnabled)
+		finishCompanionInstall(ApkInstaller.Outcome.CANCELLED)
+		assertTrue(button.isEnabled)
+		assertEquals(activity.getString(R.string.btn_install), button.text.toString())
+		assertSame(dialog, current())
+	}
+
+	@Test
+	fun `cancelling companion removal re-enables Uninstall without reading apps again`() {
+		val target = CompanionApp.targets.first()
+		val snapshot = InstalledApps.cached()!! + InstalledApp(target.packageName, "Happanion", "1.0",
+			listOf(File(folder, "base.apk")), 0L, isCompanion = true)
+		appsState().value = InstalledApps.State(snapshot)
+		val read = InstalledApps.preload(activity)
+		val dialog = openCompanion()
+		val remove = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+		remove.performClick()
+		val request = shadowOf(activity).nextStartedActivityForResult
+		assertEquals("package:${target.packageName}", request.intent.dataString)
+		assertFalse(remove.isEnabled)
+		controller.pause()
+		shadowOf(activity).receiveResult(request.intent, Activity.RESULT_CANCELED, null)
+		controller.resume()
+		idle(400)
+		assertEquals(activity.getString(R.string.btn_uninstall), remove.text.toString())
+		assertTrue(remove.isEnabled)
+		assertSame(read, InstalledApps.preload(activity))
+		assertSame(dialog, current())
+	}
+
+	@Test
+	fun `replacement broadcasts skip the temporary removal and refresh only after replacement finishes`() {
+		val read = InstalledApps.preload(activity)
+		assertTrue(settle(8000) { Thread.sleep(5); !InstalledApps.state.value.refreshing })
+		val snapshot = InstalledApps.cached()
+		packageEvent(Intent.ACTION_PACKAGE_REMOVED, replacing = true)
+		packageEvent(Intent.ACTION_PACKAGE_ADDED, replacing = true)
+		assertSame(read, InstalledApps.preload(activity))
+		assertSame(snapshot, InstalledApps.cached())
+		packageEvent(Intent.ACTION_PACKAGE_REPLACED)
+		assertTrue(InstalledApps.preload(activity) !== read)
+		assertTrue(settle(8000) { Thread.sleep(5); !InstalledApps.state.value.refreshing })
+	}
+
+	@Test
+	fun `successful companion installation keeps the action disabled until the installed package is in the snapshot`() {
+		val target = CompanionApp.targets.first().packageName
+		val dialog = openCompanion()
+		val button = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+		beginCompanionInstall(target)
+		val info = PackageInfo().apply {
+			packageName = target
+			applicationInfo = ApplicationInfo().apply {
+				packageName = target
+				sourceDir = File(folder, "base.apk").path
+				metaData = Bundle().apply { putString("happwner", "happanion") }
+			}
+		}
+		shadowOf(activity.packageManager).installPackage(info)
+		finishCompanionInstall(ApkInstaller.Outcome.INSTALLED)
+		assertTrue(settle(8000) { Thread.sleep(5); !CompanionSession.busy.value })
+		assertTrue(InstalledApps.cached()?.any { it.packageName == target && it.isCompanion } == true)
+		assertEquals(activity.getString(R.string.btn_uninstall), button.text.toString())
+		assertTrue(button.isEnabled)
 	}
 
 	@Test
@@ -311,6 +447,7 @@ class PatcherDialogTest {
 		chooseCompanionInstalled(dialog)
 		assertTrue(listFilled(dialog))
 		val read = InstalledApps.preload(activity)
+		assertTrue(settle(8000) { Thread.sleep(5); !InstalledApps.state.value.refreshing })
 		appList(dialog)!!.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
 		assertTrue(settle { appList(dialog) == null })
 		idle(600)
@@ -325,10 +462,11 @@ class PatcherDialogTest {
 			}
 		}
 		shadowOf(activity.packageManager).installPackage(replacement)
-		InstalledApps.invalidate()
-		settings.javaClass.getDeclaredMethod("refreshHappanionDialogIfShowing").apply { isAccessible = true }.invoke(settings)
+		packageEvent(Intent.ACTION_PACKAGE_REPLACED)
 		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
-		assertTrue(settle(8000) { Thread.sleep(5); !input.isEnabled })
+		assertTrue(settle(8000) { Thread.sleep(5); !InstalledApps.state.value.refreshing })
+		idle(100)
+		assertTrue(!input.isEnabled)
 		assertEquals("Alpha", input.text.toString())
 		assertEquals(activity.getString(R.string.btn_uninstall), dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString())
 		dialog.dismiss()
@@ -524,6 +662,20 @@ class PatcherDialogTest {
 		assertEquals("https://github.com/Omegaplexx/LSPortable", link.url)
 		assertEquals("LSPortable", text.substring(text.getSpanStart(link), text.getSpanEnd(link)))
 		assertTrue(info.movementMethod is LinkMovementMethod)
+	}
+
+	@Test
+	fun `Happanion in the description is a clickable link to its repository`() {
+		val info = decor(openCompanion()).findViewById<TextView>(R.id.textCompanionInfo)
+		val text = info.text as Spanned
+		val link = text.getSpans(0, text.length, URLSpan::class.java).single()
+		assertEquals("Happanion", text.substring(text.getSpanStart(link), text.getSpanEnd(link)))
+		assertEquals("https://github.com/Omegaplexx/Happanion", link.url)
+		assertTrue(info.movementMethod is LinkMovementMethod)
+		link.onClick(info)
+		val intent = shadowOf(activity).nextStartedActivity
+		assertEquals(Intent.ACTION_VIEW, intent.action)
+		assertEquals(link.url, intent.dataString)
 	}
 
 	@Test

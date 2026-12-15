@@ -33,26 +33,26 @@ package org.json;
  * callers should simply wrap this exception in an unchecked exception and
  * rethrow:
  * <pre>  public JSONArray toJSONObject() {
- *     try {
- *         JSONObject result = new JSONObject();
- *         ...
- *     } catch (JSONException e) {
- *         throw new RuntimeException(e);
- *     }
+ *	 try {
+ *		 JSONObject result = new JSONObject();
+ *		 ...
+ *	 } catch (JSONException e) {
+ *		 throw new RuntimeException(e);
+ *	 }
  * }</pre>
  */
 public class JSONException extends Exception {
 
-    public JSONException(String s) {
-        super(s);
-    }
+	public JSONException(String s) {
+		super(s);
+	}
 
-    public JSONException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public JSONException(String message, Throwable cause) {
+		super(message, cause);
+	}
 
-    public JSONException(Throwable cause) {
-        super(cause);
-    }
+	public JSONException(Throwable cause) {
+		super(cause);
+	}
 
 }

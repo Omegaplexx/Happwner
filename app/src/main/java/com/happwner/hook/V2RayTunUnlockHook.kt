@@ -15,9 +15,9 @@ import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class V2RayTunUnlockHook(
-    private val classLoader: ClassLoader,
-    private val runtime: HookRuntimeState,
-    private val guard: HookGuard
+	private val classLoader: ClassLoader,
+	private val runtime: HookRuntimeState,
+	private val guard: HookGuard
 ) {
 	// Unlock v2RayTun: its model classes carry an isEncoded field that hides share/edit UI.
 	fun install(classLoader: ClassLoader) {

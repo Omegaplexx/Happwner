@@ -984,14 +984,16 @@ class MainActivity : ThemedActivity() {
 		SwitchBack.remember(intent)
 	}
 
-	// A link another app opens here (ACTION_VIEW), set aside for the import dialog when it is
-	// one Happwner takes.
+	// Explicit companion imports carry URI text, so Android need not match its scheme.
 	private fun handleViewIntent(intent: Intent?) {
-		if (intent == null || intent.action != Intent.ACTION_VIEW) return
-		val link = intent.dataString?.trim()
+		if (intent == null) return
+		val companionImport = intent.action == "com.happwner.action.IMPORT_LINK"
+		if (!companionImport && intent.action != Intent.ACTION_VIEW) return
+		val link = (if (companionImport) intent.getStringExtra(Intent.EXTRA_TEXT) else intent.dataString)?.trim()
 		intent.data = null
+		if (companionImport) intent.removeExtra(Intent.EXTRA_TEXT)
 		if (link.isNullOrEmpty() || link.length > MAX_IMPORT_LINK_CHARS ||
-			!(HappLinks.isOpenableHappLink(link) || V2RayTunLinks.isCryptLink(link) ||
+			!companionImport && !(HappLinks.isOpenableHappLink(link) || V2RayTunLinks.isCryptLink(link) ||
 				V2RayTunLinks.isImportLink(link) || IncyLinks.isIncyLink(link) ||
 				IncyLinks.isCryptLink(link))) return
 		pendingImportLink = link

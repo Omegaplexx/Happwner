@@ -57,9 +57,9 @@
 	<string name="setting_lspatch_mode_desc">Intercept the target app\'s outgoing links</string>
 
 	<string name="setting_process_scope_manual">Profiles</string>
-	<string name="setting_process_scope_manual_desc">Xray config conversion when requesting profiles from within the app</string>
+	<string name="setting_process_scope_manual_desc">Conversion of Xray subscriptions when requested from Happwner</string>
 	<string name="setting_process_scope_server">Subscription</string>
-	<string name="setting_process_scope_server_desc">Xray config conversion when requesting profiles from other apps via the Bridge</string>
+	<string name="setting_process_scope_server_desc">Conversion of Xray subscriptions when requested from other apps via the Bridge</string>
 
 	<string name="setting_process_decode_b64">Encode to Base64</string>
 	<string name="setting_process_mode_off">No conversion</string>
@@ -83,7 +83,7 @@
 
 	<string name="setting_header_happanion" translatable="false">Happanion</string>
 	<string name="setting_xposed_card_desc">An alternative way to decrypt links</string>
-	<string name="setting_happanion_card_desc">A companion app for intercepting explicit intents</string>
+	<string name="setting_happanion_card_desc">A companion app for intercepting intent links</string>
 
 	<string name="btn_install">Install</string>
 	<string name="btn_uninstall">Uninstall</string>
@@ -132,9 +132,9 @@
 • Open Happwner with three simultaneous taps.]]></string>
 
 	<string name="setting_header_response">Profile processing</string>
-	<string name="filename_result_template" translatable="false">Happwneresp%1$s%2$s.txt</string>
+	<string name="filename_result_template" translatable="false">Happwner%1$s%2$s.txt</string>
 	<string name="filename_suffix_singbox" translatable="false">_sb</string>
-	<string name="filename_suffix_mihomo" translatable="false">_mhm</string>
+	<string name="filename_suffix_mihomo" translatable="false">_mh</string>
 	<string name="filename_suffix_uri" translatable="false">_uri</string>
 	<string name="setting_bridge_header">Subscription Bridge</string>
 	<string name="setting_bridge_address">Runs at %1$s</string>
@@ -144,7 +144,7 @@
 	<string name="setting_enable_bridge">Bridge</string>
 	<string name="setting_enable_bridge_desc">A local HTTP service for updating subscriptions in other apps</string>
 	<string name="setting_watchdog" translatable="false">Watchdog</string>
-	<string name="setting_watchdog_desc">Wake the service every 10 seconds for stable background operation. Don\'t enable unless you need to</string>
+	<string name="setting_watchdog_desc">Wake the service every 10 seconds for stable background operation. Usually not required</string>
 
 	<string name="setting_header_other">Other</string>
 	<string name="setting_advanced">Advanced mode</string>
@@ -199,14 +199,14 @@
 	]]></string>
 
 	<string name="toast_decrypt_failed">Decryption failed (%1$s): %2$s</string>
-	<string name="msg_companion_info"><![CDATA[Some VPN providers send subscriptions directly to a required app, bypassing Android\'s Open with dialog. <a href="https://github.com/Omegaplexx/Happanion">Happanion</a> replaces that app, receives the link and passes it to Happwner. If the app is already installed, Happwner will first ask you to uninstall it.]]></string>
+	<string name="msg_companion_info"><![CDATA[Some VPN providers send subscriptions from the browser or bot directly to a required app, preventing opening the real link in Happwner.<br><br><a href="https://github.com/Omegaplexx/Happanion">Happanion</a> replaces that app, receives the link and passes it to Happwner. If the app is already installed, Happwner will first ask you to uninstall it.]]></string>
 
 	<string name="setting_monet_accent">Monet</string>
 	<string name="setting_monet_accent_desc">Dynamic color from home screen wallpaper</string>
 
-	<string name="ua_default_happ" translatable="false">Happ/4.10.1</string>
+	<string name="ua_default_happ" translatable="false">Happ/4.13.0</string>
 	<string name="ua_default_v2raytun" translatable="false">v2raytun/android</string>
-	<string name="ua_default_incy" translatable="false">INCY/3.9.7</string>
+	<string name="ua_default_incy" translatable="false">INCY/4.0.6</string>
 	<string name="ua_select_title">Select User-Agent</string>
 	<string name="hint_model">Model</string>
 	<string name="hint_os">System</string>
