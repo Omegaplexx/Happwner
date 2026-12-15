@@ -43,4 +43,53 @@ class AxmlManifestTest {
 		assertThrows(IllegalArgumentException::class.java) { AxmlManifest.packageName(ByteArray(40)) }
 		assertThrows(IllegalArgumentException::class.java) { AxmlManifest.withPackage("<manifest/>".toByteArray(), "a.b") }
 	}
+
+	@Test
+	fun `adding no schemes keeps the manifest unchanged`() {
+		assertEquals(manifest.toList(), AxmlManifest.withSchemes(manifest, emptyList()).toList())
+	}
+
+	@Test
+	fun `schemes are copied into the view browsable filter`() {
+		val patched = AxmlManifest.withSchemes(manifest, listOf("transfer", "TRANSFER", "bad scheme"))
+		assertEquals(AxmlManifest.schemes(manifest) + listOf("transfer", "TRANSFER"), AxmlManifest.schemes(patched))
+		val buffer = ByteBuffer.wrap(patched).order(ByteOrder.LITTLE_ENDIAN)
+		var at = 8
+		while (at < patched.size) {
+			val size = buffer.getInt(at + 4)
+			org.junit.Assert.assertTrue(size >= 8)
+			at += size
+		}
+		assertEquals(patched.size, at)
+		assertEquals(patched.toList(), AxmlManifest.withSchemes(patched, listOf("transfer")).toList())
+	}
+
+	@Test
+	fun `a renamed manifest keeps its package when new scheme strings enlarge its pool`() {
+		val name = "com.example.replacement"
+		val renamed = AxmlManifest.withPackage(manifest, name)
+		val result = AxmlManifest.withSchemes(renamed, listOf("custom+import", "custom-import", "Custom.Scheme"))
+		assertEquals(name, AxmlManifest.packageName(result))
+		assertEquals(AxmlManifest.schemes(manifest) + listOf("custom+import", "custom-import", "Custom.Scheme"), AxmlManifest.schemes(result))
+	}
+
+	@Test
+	fun `a broken chunk fails instead of looping while reading schemes`() {
+		val broken = manifest.copyOf()
+		ByteBuffer.wrap(broken).order(ByteOrder.LITTLE_ENDIAN).putInt(12, 0)
+		assertThrows(IllegalArgumentException::class.java) { AxmlManifest.schemes(broken) }
+	}
+
+	@Test
+	fun `receiver filters are not mistaken for activity link schemes`() {
+		val original = AxmlManifest.schemes(manifest)
+		org.junit.Assert.assertTrue(original.isNotEmpty())
+		// The fixture is UTF-16; both names occupy the same number of bytes.
+		val source = "activity".toByteArray(Charsets.UTF_16LE)
+		val replacement = "receiver".toByteArray(Charsets.UTF_16LE)
+		val changed = manifest.copyOf()
+		val at = (0..changed.size - source.size).first { start -> source.indices.all { changed[start + it] == source[it] } }
+		replacement.copyInto(changed, at)
+		assertEquals(emptyList<String>(), AxmlManifest.schemes(changed))
+	}
 }

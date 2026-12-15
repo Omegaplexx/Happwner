@@ -151,9 +151,6 @@ class MainHook : IXposedHookLoadPackage {
 
 		GestureHook(MODULE_PACKAGE, guard).install(lpparam.classLoader)
 
-		// Links from outside go to the app chooser first.
-		IntentRedirectHook({ runtime.isRedirectEnabled }, { where, body -> guard(where, body) }).install()
-
 		// 6. Optional: unlock the hidden Happ settings
 		HappUnlockHook(lpparam.classLoader, runtime, guard).install(lpparam.classLoader)
 

@@ -1,6 +1,7 @@
 package com.happwner.companion
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.annotation.StringRes
 import com.happwner.R
@@ -12,9 +13,8 @@ class CompanionTarget(val packageName: String, @StringRes val label: Int)
 // Which of those names have a Happanion on them. A build says so in its manifest, with a value no
 // class or package name can change.
 object CompanionApp {
-
-	private const val FLAVOR_META = "com.happanion.FLAVOR"
-	private const val FLAVOR_REDIRECT = "redirect"
+	private const val MARKER_NAME = "happwner"
+	private const val MARKER_VALUE = "happanion"
 
 	val targets = listOf(
 		CompanionTarget(PrefsManager.HAPP_PKG_PRIMARY, R.string.label_companion_happ_play),
@@ -23,14 +23,18 @@ object CompanionApp {
 		CompanionTarget(PrefsManager.INCY_PKG, R.string.label_companion_incy)
 	)
 
+	fun isCompanion(app: ApplicationInfo?): Boolean = app?.metaData?.getString(MARKER_NAME) == MARKER_VALUE
+
 	fun isCompanion(context: Context, packageName: String): Boolean =
 		try {
-			val app = context.packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
-			app.metaData?.getString(FLAVOR_META) == FLAVOR_REDIRECT
+			isCompanion(context.packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA))
 		} catch (_: PackageManager.NameNotFoundException) {
 			false
 		}
 
+	@Suppress("DEPRECATION")
 	fun installed(context: Context): List<String> =
-		targets.map { it.packageName }.filter { isCompanion(context, it) }
+		context.packageManager.getInstalledPackages(PackageManager.GET_META_DATA)
+			.filter { isCompanion(it.applicationInfo) }
+			.map { it.packageName }
 }

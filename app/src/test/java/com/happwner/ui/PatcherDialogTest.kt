@@ -21,7 +21,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.happwner.R
 import com.happwner.companion.CompanionApp
 import com.happwner.companion.CompanionSession
+import com.happwner.data.PrefsManager
 import com.happwner.patcher.InstalledApp
+import com.happwner.patcher.InstalledApps
 import com.happwner.patcher.PatchSession
 import com.happwner.patcher.PatchSource
 import com.happwner.ui.UiTestSupport.decor
@@ -64,6 +66,8 @@ class PatcherDialogTest {
 	fun setUp() {
 		UiTestSupport.pacedFrames()
 		PatchSession.reset()
+		CompanionSession.failure.value?.let(CompanionSession::acknowledge)
+		InstalledApps.invalidate()
 		folder = Files.createTempDirectory("apps").toFile()
 		val base = File(folder, "base.apk").apply { writeText("apk") }
 		val info = PackageInfo().apply {
@@ -82,11 +86,13 @@ class PatcherDialogTest {
 		idle(100)
 		activity.openSettings()
 		idle(600)
+		assertTrue(settle(8000) { Thread.sleep(5); InstalledApps.cached() != null })
 	}
 
 	@After
 	fun tearDown() {
 		PatchSession.reset()
+		CompanionSession.failure.value?.let(CompanionSession::acknowledge)
 		current()?.dismiss()
 		controller.pause().stop().destroy()
 		idle(100)
@@ -165,29 +171,221 @@ class PatcherDialogTest {
 	)
 
 	@Test
-	fun `an installed Happanion locks the application field to its actual package`() {
+	fun `an installed Happanion locks the field while keeping the application label`() {
 		val target = CompanionApp.targets.first()
 		val packageInfo = PackageInfo().apply {
 			packageName = target.packageName
 			applicationInfo = ApplicationInfo().apply {
 				packageName = target.packageName
-				metaData = Bundle().apply { putString("com.happanion.FLAVOR", "redirect") }
+				sourceDir = File(folder, "base.apk").path
+				metaData = Bundle().apply { putString("happwner", "happanion") }
 			}
 		}
 		shadowOf(RuntimeEnvironment.getApplication().packageManager).installPackage(packageInfo)
+		InstalledApps.invalidate()
+		InstalledApps.preload(activity)
+		assertTrue(settle(8000) { Thread.sleep(5); InstalledApps.cached()?.any { it.packageName == target.packageName } == true })
 		val show = settings.javaClass.getDeclaredMethod("showHappanionDialog")
 		show.isAccessible = true
 		show.invoke(settings)
 		idle(400)
 		val dialog = current()!!
 		val field = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
-		assertEquals(target.packageName, field.text.toString())
+		assertTrue(settle(8000) { Thread.sleep(5); !field.isEnabled })
+		assertEquals(activity.getString(target.label), field.text.toString())
 		assertFalse(field.isEnabled)
 		assertFalse(field.isFocusable)
 		assertEquals(
 			activity.getString(R.string.btn_uninstall),
 			dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString()
 		)
+	}
+
+	private fun openCompanion(): AlertDialog {
+		settings.javaClass.getDeclaredMethod("showHappanionDialog").apply { isAccessible = true }.invoke(settings)
+		idle(400)
+		return current()!!
+	}
+
+	private fun chooseCompanionInstalled(dialog: AlertDialog) {
+		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		// A real dropdown changes its text before it calls the selection listener.
+		input.setText(activity.getString(R.string.label_patcher_installed), false)
+		input.onItemClickListener.onItemClick(null, null, input.adapter.count - 1, 0)
+		idle(600)
+	}
+
+	@Test
+	fun `companion picker keeps the old choice on Back and saves a picked package through resume and reopen`() {
+		val dialog = openCompanion()
+		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		val before = input.text.toString()
+		chooseCompanionInstalled(dialog)
+		assertTrue(listFilled(dialog))
+		key(dialog, KeyEvent.KEYCODE_BACK)
+		assertTrue(settle { appList(dialog) == null })
+		idle(600)
+		assertEquals(before, input.text.toString())
+
+		chooseCompanionInstalled(dialog)
+		assertTrue(listFilled(dialog))
+		appList(dialog)!!.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+		assertTrue(settle { appList(dialog) == null })
+		idle(600)
+		assertEquals("Alpha", input.text.toString())
+		assertEquals("com.example.alpha", PrefsManager.getSafePrefs(activity).getString(PrefsManager.PREF_COMPANION_PACKAGE, null))
+		settings.javaClass.getDeclaredMethod("refreshHappanionDialogIfShowing").apply { isAccessible = true }.invoke(settings)
+		assertEquals("Alpha", input.text.toString())
+		val name = settings.javaClass.getDeclaredMethod("companionPackage", android.content.Context::class.java).apply { isAccessible = true }
+		assertEquals("com.example.alpha", name.invoke(settings, activity))
+		dialog.dismiss()
+		idle(100)
+		val reopened = openCompanion()
+		assertEquals("Alpha", decor(reopened).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage).text.toString())
+		chooseCompanionInstalled(reopened)
+		assertTrue(listFilled(reopened))
+		key(reopened, KeyEvent.KEYCODE_BACK)
+		assertTrue(settle { appList(reopened) == null })
+		idle(600)
+		assertEquals("Alpha", decor(reopened).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage).text.toString())
+	}
+
+	@Test
+	fun `choosing a built in companion target replaces a previously picked installed app`() {
+		val dialog = openCompanion()
+		chooseCompanionInstalled(dialog)
+		assertTrue(listFilled(dialog))
+		appList(dialog)!!.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+		assertTrue(settle { appList(dialog) == null })
+		idle(600)
+		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		assertEquals("Alpha", input.text.toString())
+		val target = CompanionApp.targets[1]
+		input.onItemClickListener.onItemClick(null, null, 1, 0)
+		assertEquals(activity.getString(target.label), input.text.toString())
+		val prefs = PrefsManager.getSafePrefs(activity)
+		assertEquals(target.packageName, prefs.getString(PrefsManager.PREF_COMPANION_PACKAGE, null))
+		assertNull(prefs.getString(PrefsManager.PREF_COMPANION_LABEL, null))
+		dialog.dismiss()
+		idle(100)
+		val reopened = openCompanion()
+		assertEquals(activity.getString(target.label),
+			decor(reopened).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage).text.toString())
+	}
+
+	@Test
+	fun `opening the companion uses the startup app snapshot`() {
+		InstalledApps.invalidate()
+		val first = InstalledApps.preload(activity)
+		val dialog = openCompanion()
+		assertNull(appList(dialog))
+		dialog.dismiss()
+		idle(100)
+		openCompanion()
+		org.junit.Assert.assertSame(first, InstalledApps.preload(activity))
+		current()!!.dismiss()
+		idle(100)
+		openPatcher()
+		org.junit.Assert.assertSame(first, InstalledApps.preload(activity))
+	}
+
+	@Test
+	fun `the companion window opens without starting another app read`() {
+		InstalledApps.invalidate()
+		val pending = kotlinx.coroutines.CompletableDeferred<List<InstalledApp>>()
+		InstalledApps.javaClass.getDeclaredField("latest").apply { isAccessible = true }.set(InstalledApps, pending)
+		settings.javaClass.getDeclaredMethod("showHappanionDialog").apply { isAccessible = true }.invoke(settings)
+		idle(400)
+		val dialog = current()!!
+		assertTrue(dialog.isShowing)
+		assertFalse(pending.isCompleted)
+		assertFalse(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
+		pending.complete(emptyList())
+		idle(400)
+		assertFalse(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled)
+	}
+
+	@Test
+	fun `replacing a selected client with the companion preserves its display name and detects the new marker`() {
+		val dialog = openCompanion()
+		chooseCompanionInstalled(dialog)
+		assertTrue(listFilled(dialog))
+		val read = InstalledApps.preload(activity)
+		appList(dialog)!!.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+		assertTrue(settle { appList(dialog) == null })
+		idle(600)
+		org.junit.Assert.assertSame(read, InstalledApps.preload(activity))
+		val replacement = PackageInfo().apply {
+			packageName = "com.example.alpha"
+			applicationInfo = ApplicationInfo().apply {
+				packageName = "com.example.alpha"
+				sourceDir = File(folder, "base.apk").path
+				nonLocalizedLabel = "Happanion"
+				metaData = Bundle().apply { putString("happwner", "happanion") }
+			}
+		}
+		shadowOf(activity.packageManager).installPackage(replacement)
+		InstalledApps.invalidate()
+		settings.javaClass.getDeclaredMethod("refreshHappanionDialogIfShowing").apply { isAccessible = true }.invoke(settings)
+		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		assertTrue(settle(8000) { Thread.sleep(5); !input.isEnabled })
+		assertEquals("Alpha", input.text.toString())
+		assertEquals(activity.getString(R.string.btn_uninstall), dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString())
+		dialog.dismiss()
+		idle(100)
+		val reopened = openCompanion()
+		assertEquals("Alpha", decor(reopened).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage).text.toString())
+		rebuild()
+		assertTrue(settle(8000) { Thread.sleep(5); current()?.isShowing == true })
+		idle(400)
+		assertEquals("Alpha", decor(current()!!).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage).text.toString())
+	}
+
+	@Test
+	fun `companion installed under an arbitrary package is detected by metadata and remains removable`() {
+		val name = "com.example.replacement"
+		val info = PackageInfo().apply {
+			packageName = name
+			applicationInfo = ApplicationInfo().apply {
+				packageName = name
+				sourceDir = File(folder, "base.apk").path
+				nonLocalizedLabel = "Happanion"
+				metaData = Bundle().apply { putString("happwner", "happanion") }
+			}
+		}
+		shadowOf(activity.packageManager).installPackage(info)
+		assertTrue(CompanionApp.isCompanion(activity, name))
+		assertTrue(name in CompanionApp.installed(activity))
+		InstalledApps.invalidate()
+		InstalledApps.preload(activity)
+		assertTrue(settle(8000) { Thread.sleep(5); InstalledApps.cached()?.any { it.packageName == name } == true })
+		PrefsManager.getSafePrefs(activity).edit()
+			.putString(PrefsManager.PREF_COMPANION_PACKAGE, name)
+			.putString(PrefsManager.PREF_COMPANION_LABEL, "Original client").apply()
+		val dialog = openCompanion()
+		val input = decor(dialog).findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
+		assertEquals("Original client", input.text.toString())
+		assertFalse(input.isEnabled)
+		val remove = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+		assertEquals(activity.getString(R.string.btn_uninstall), remove.text.toString())
+		remove.performClick()
+		assertEquals("package:$name", shadowOf(activity).nextStartedActivity.dataString)
+	}
+
+	@Test
+	fun `the new metadata marker is required rather than a forwarder class name`() {
+		val name = "com.example.legacy"
+		shadowOf(activity.packageManager).installPackage(PackageInfo().apply {
+			packageName = name
+			applicationInfo = ApplicationInfo().apply { packageName = name }
+			activities = arrayOf(android.content.pm.ActivityInfo().apply {
+				packageName = name
+				this.name = "com.happwner.companion.LinkForwarderActivity"
+			})
+		})
+		assertFalse(CompanionApp.isCompanion(activity, name))
+		assertFalse(name in CompanionApp.installed(activity))
+		assertFalse(CompanionApp.isCompanion(activity, "com.example.alpha"))
 	}
 
 	@Test
@@ -246,8 +444,8 @@ class PatcherDialogTest {
 		return current()!!
 	}
 
-	private fun assertErrorDialog(dialog: AlertDialog, text: String) {
-		assertEquals("patch_error", field<String?>(settings, "currentDialogTag"))
+	private fun assertErrorDialog(dialog: AlertDialog, text: String, tag: String = "patch_error") {
+		assertEquals(tag, field<String?>(settings, "currentDialogTag"))
 		assertEquals(
 			activity.getString(R.string.dialog_title_error),
 			dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)!!.text.toString()
@@ -381,6 +579,48 @@ class PatcherDialogTest {
 		assertEquals(expectedPanelHeight, panel.minimumHeight)
 		assertEquals("space below the state equals the title's top inset",
 			titleTopGap, panelLocation[1] + panel.height - messageLocation[1] - messageLine.bottom)
+	}
+
+	private fun companionFailed(failure: CompanionSession.Failure): AlertDialog {
+		val end = CompanionSession.javaClass.getDeclaredMethod("end", CompanionSession.Failure::class.java)
+		end.isAccessible = true
+		end.invoke(CompanionSession, failure)
+		idle(400)
+		return current()!!
+	}
+
+	@Test
+	fun `companion download preparation and installation failures use the patcher error dialog`() {
+		val failures = listOf(
+			CompanionSession.Failure.Download to activity.getString(R.string.msg_patch_download_failed, "Happanion"),
+			CompanionSession.Failure.Prepare("Invalid manifest") to "Invalid manifest",
+			CompanionSession.Failure.Install("INSTALL_FAILED_INVALID_APK") to
+				activity.getString(R.string.msg_patch_install_failed, "INSTALL_FAILED_INVALID_APK"),
+			CompanionSession.Failure.Install(null) to activity.getString(R.string.msg_patch_install_failed, "?")
+		)
+		for ((failure, text) in failures) {
+			val dialog = companionFailed(failure)
+			assertEquals("companion_error", field<String?>(settings, "currentDialogTag"))
+			assertErrorDialog(dialog, text, "companion_error")
+			assertNull("the companion error has been seen", CompanionSession.failure.value)
+		}
+	}
+
+	@Test
+	fun `a companion error survives screen recreation until it is dismissed`() {
+		val failure = CompanionSession.Failure.Install("INSTALL_FAILED_INVALID_APK")
+		val old = companionFailed(failure)
+		rebuild()
+		idle(1000)
+		assertFalse(old.isShowing)
+		assertTrue(CompanionSession.failure.value === failure)
+		val dialog = current()!!
+		assertEquals("companion_error", field<String?>(settings, "currentDialogTag"))
+		assertErrorDialog(dialog, activity.getString(R.string.msg_patch_install_failed, failure.message), "companion_error")
+		assertNull(CompanionSession.failure.value)
+		rebuild()
+		idle(1000)
+		assertNull("a dismissed error must not reappear", current())
 	}
 
 	@Test

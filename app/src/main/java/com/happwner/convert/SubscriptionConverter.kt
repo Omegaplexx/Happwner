@@ -6,6 +6,7 @@ import com.happwner.text.decodeStrictUtf8
 import com.happwner.text.hasBinaryControls
 import com.happwner.text.isWholeJsonValue
 import com.happwner.text.jsonProblem
+import com.happwner.text.JsonDepth
 import com.happwner.text.withoutComments
 import org.json.JSONArray
 import org.json.JSONObject
@@ -217,7 +218,7 @@ object SubscriptionConverter {
 
 			// A JSON outbound (or array of them) on this line -> proxy link(s)
 			if (jsonToUri && (trimmedLine.startsWith("{") || trimmedLine.startsWith("[")) &&
-				isWholeJsonValue(trimmedLine)) {
+				!JsonDepth.exceedsMaxDepth(trimmedLine) && isWholeJsonValue(trimmedLine)) {
 				val refused = IntArray(1)
 				val converted = jsonValueToLinks(trimmedLine, notes, refused, judge)
 				skipped += refused[0]
@@ -262,6 +263,7 @@ object SubscriptionConverter {
 	private fun jsonValueToLinks(
 		body: String, notes: MutableList<String>, refused: IntArray, judge: Judge?
 	): String? {
+		if (JsonDepth.exceedsMaxDepth(body)) return null
 		return try {
 			if (body.startsWith("[")) {
 				val configs = JSONArray(body).also(XrayKeys::canonicalize)
@@ -623,9 +625,10 @@ object SubscriptionConverter {
 			for (line in input.lines()) {
 				val trimmedLine = line.trim()
 				if (trimmedLine.isEmpty()) continue
+				val safeJson = !JsonDepth.exceedsMaxDepth(trimmedLine)
 				val consumed = when {
-					trimmedLine.startsWith("{") && isWholeJsonValue(trimmedLine) -> ingestObject(trimmedLine)
-					trimmedLine.startsWith("[") && isWholeJsonValue(trimmedLine) -> ingestArray(trimmedLine)
+					safeJson && trimmedLine.startsWith("{") && isWholeJsonValue(trimmedLine) -> ingestObject(trimmedLine)
+					safeJson && trimmedLine.startsWith("[") && isWholeJsonValue(trimmedLine) -> ingestArray(trimmedLine)
 					else -> false
 				}
 				if (!consumed) passthroughLines.add(trimmedLine)

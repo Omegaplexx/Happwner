@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
-import com.happwner.client.HappanionBridge
 import com.happwner.convert.ConversionFlags
 import java.util.zip.CRC32
 import org.json.JSONObject
@@ -21,13 +20,9 @@ object PrefsManager {
 	const val V2RAYTUN_PKG = "com.v2raytun.android"
 	const val INCY_PKG = "llc.itdev.incy"
 
-	// Test mode: every happ link goes through Happanion, the built-in keys are skipped
-	// entirely. See HappanionBridge / MainActivity.
-	// The key installations already store the setting under: another would reset it.
-	const val PREF_FORCE_HAPPANION = "force_happlib"
-
 	// The package name Happanion is set to be installed under.
 	const val PREF_COMPANION_PACKAGE = "companion_package"
+	const val PREF_COMPANION_LABEL = "companion_label"
 
 	// The settings, and the state the app keeps beside them.
 	const val PREF_ADVANCED_MODE = "advanced_mode"
@@ -60,7 +55,6 @@ object PrefsManager {
 	const val PREF_MONET_ACCENT = "monet_accent"
 	// The key installations already store the setting under: another would reset it.
 	const val PREF_PREFER_SUBSCRIPTION_UA = "prefer_sub_ua"
-	const val PREF_REDIRECT_INTENTS = "redirect_intents"
 	const val PREF_SHOW_DUPLICATES = "show_duplicates"
 	const val PREF_THEME_MODE = "theme_mode"
 	const val PREF_USE_CUSTOM_HWID_INPUT = "use_custom_hwid_input"
@@ -163,17 +157,6 @@ object PrefsManager {
 		return getSafePrefs(context).getBoolean(PREF_USE_CUSTOM_HWID_INPUT, false)
 	}
 
-	// The "send every link straight to Happanion" preference, corrected in place the moment it no
-	// longer applies: with Happanion gone - removed, or never installed - every happ:// link would
-	// fail instead of falling back to the built-in keys.
-	fun isForceHappanionEnabled(context: Context): Boolean {
-		val prefs = getSafePrefs(context)
-		if (!prefs.getBoolean(PREF_FORCE_HAPPANION, false)) return false
-		if (HappanionBridge.isCompatibleVersionInstalled(context)) return true
-		prefs.edit { putBoolean(PREF_FORCE_HAPPANION, false) }
-		return false
-	}
-
 	// Unlock-settings hook: explicit choice if set, else default when module + an unlock target are active
 	fun isUnlockHookEnabled(context: Context): Boolean {
 		val prefs = getSafePrefs(context)
@@ -186,11 +169,6 @@ object PrefsManager {
 	// Link interception, on until turned off: it only acts once Xposed or LSPatch runs the hook.
 	fun isInterceptEnabled(context: Context): Boolean =
 		getSafePrefs(context).getBoolean(PREF_INTERCEPT_ENABLED, true)
-
-	// Links opened in a patched app go to the app chooser first; on until turned off, and like the
-	// interception it only acts once Xposed or LSPatch runs the hook.
-	fun isRedirectIntentsEnabled(context: Context): Boolean =
-		getSafePrefs(context).getBoolean(PREF_REDIRECT_INTENTS, true)
 
 	// A captured id may come from any app that sends the broadcast, so only a plausible one is
 	// kept: short, and free of control characters - line breaks and the like, which Android refuses
@@ -214,7 +192,6 @@ object PrefsManager {
 			putExtra(PREF_USE_CUSTOM_HWID_SUBSTITUTION, isActive)
 			putExtra(PREF_INTERCEPT_ENABLED, isInterceptEnabled(context))
 			putExtra(PREF_HOOK_HAPP_UNLOCK_SETTINGS, unlockEnabled)
-			putExtra(PREF_REDIRECT_INTENTS, isRedirectIntentsEnabled(context))
 		}
 		context.sendBroadcast(intent)
 	}

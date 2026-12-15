@@ -72,7 +72,6 @@ import com.happwner.bridge.SubscriptionFetch
 import com.happwner.client.CryptLinkResult
 import com.happwner.client.HappCrypto
 import com.happwner.client.HappLinks
-import com.happwner.client.HappanionBridge
 import com.happwner.client.IncyCrypto
 import com.happwner.client.IncyLinks
 import com.happwner.client.V2RayTunCrypto
@@ -88,6 +87,7 @@ import com.happwner.data.PublicSuffixList
 import com.happwner.data.SavedIdentity
 import com.happwner.data.SettingsProvider
 import com.happwner.data.UrlHistory
+import com.happwner.patcher.InstalledApps
 import java.net.URI
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -303,9 +303,7 @@ class MainActivity : ThemedActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		prefs = PrefsManager.getSafePrefs(this)
-		// Turns "send every link to Happanion" off at once when Happanion is gone, not at the next link.
-		PrefsManager.isForceHappanionEnabled(this)
-
+		InstalledApps.preload(applicationContext)
 		// Cold start vs recreate after a theme change, which decides the intro animation
 		val wasInThemeTransition = ThemeTransition.pendingOverlay != null
 		val isColdStart = savedInstanceState == null && !wasInThemeTransition
@@ -1381,43 +1379,15 @@ class MainActivity : ThemedActivity() {
 	private fun showDecryptError(htmlMessage: String) =
 		showInfoDialog(getString(R.string.title_decryption_error), htmlMessage)
 
-	private suspend fun viaHappanion(link: String): String? =
-		withContext(Dispatchers.IO) { HappanionBridge.tryDecrypt(this@MainActivity, link) }
-
 	// Decrypt a happ://cryptN link off-thread, then show it (or the error)
 	private fun handleDecryptUrl(cryptUrl: String) = decryptInto(cryptUrl) {
-		val forceHappanion = PrefsManager.isForceHappanionEnabled(this)
-		val result: HappCrypto.HappLinkResult = if (forceHappanion) {
-			// "Send every link": the built-in keys are not consulted at all.
-			val mode = HappLinks.happLinkMode(cryptUrl)
-			if (mode == null) {
-				HappCrypto.HappLinkResult.NotHappLink
-			} else {
-				viaHappanion(cryptUrl)?.let { HappCrypto.HappLinkResult.Decrypted(it, mode) }
-					?: HappCrypto.HappLinkResult.Error(
-						mode, getString(R.string.error_happanion_unreachable))
-			}
-		} else {
-			HappanionBridge.decryptWithFallback(
-				cryptUrl, { withContext(Dispatchers.IO) { HappCrypto.decryptHappLink(it) } }, ::viaHappanion
-			)
-		}
+		val result = withContext(Dispatchers.IO) { HappCrypto.decryptHappLink(cryptUrl) }
 		when (result) {
 			is HappCrypto.HappLinkResult.Decrypted -> DecryptOutcome.Plain(result.plaintext)
-			is HappCrypto.HappLinkResult.Error -> DecryptOutcome.Failed(
-				"${result.mode}: ${result.reason}", happanionNote(forceHappanion)
-			)
+			is HappCrypto.HappLinkResult.Error -> DecryptOutcome.Failed("${result.mode}: ${result.reason}")
 			HappCrypto.HappLinkResult.NotHappLink -> DecryptOutcome.NotALink
 		}
 	}
-
-	// Says that Happanion failed too; not when forced, whose reason already names it.
-	private fun happanionNote(forced: Boolean): String? =
-		if (!forced && HappanionBridge.isCompatibleVersionInstalled(this)) {
-			getString(R.string.msg_happanion_failed_too)
-		} else {
-			null
-		}
 
 	// Hide the centred wait label and stop any of its animations
 	private fun hideWaitLabel() {

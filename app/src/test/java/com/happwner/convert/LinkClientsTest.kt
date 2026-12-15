@@ -299,7 +299,11 @@ class LinkClientsTest {
 		assertEquals(mihomo.text, OWN_CERTIFICATE_PIN, param(mihomo.text, "pcs"))
 		assertTrue("${mihomo.notes}", mihomo.notes.any { "mihomo takes one, so the first was used" in it })
 		val hysteria2 = links(node("hysteria2", pins), mihomo = true)
-		assertEquals(hysteria2.text, OWN_CERTIFICATE_PIN, param(hysteria2.text, "pinSHA256"))
+		assertFalse("Hysteria2 URI cannot represent multiple pins: ${hysteria2.notes}",
+			hysteria2.text.contains("://"))
+		assertTrue("${hysteria2.notes}", hysteria2.notes.any {
+			"hysteria2 URI has no representation for multiple TLS pins" in it
+		})
 		// A pin mihomo cannot read is left out rather than written for it to refuse.
 		val unread = links(node("vless", """{"serverName":"h.example.com","pinnedPeerCertSha256":"zz"}"""),
 			mihomo = true)

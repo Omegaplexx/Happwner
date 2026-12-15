@@ -56,7 +56,6 @@ internal class ProcessIpc(
 				runtime.isHwidSpoofActive = bundle.getBoolean(PrefsManager.PREF_USE_CUSTOM_HWID_SUBSTITUTION, false)
 				runtime.isInterceptEnabled = bundle.getBoolean(PrefsManager.PREF_INTERCEPT_ENABLED, true)
 				runtime.applyUnlockEnabled(bundle.getBoolean(PrefsManager.PREF_HOOK_HAPP_UNLOCK_SETTINGS, false))
-				runtime.isRedirectEnabled = bundle.getBoolean(PrefsManager.PREF_REDIRECT_INTENTS, false)
 				Log.d(ModuleIds.LOG_LSP, "Cache initialized via Provider: ID=${runtime.cachedId}, " +
 					"Spoof=${runtime.isHwidSpoofActive}, Unlock=${runtime.isUnlockHookEnabled}")
 				onCacheUpdated()
@@ -79,7 +78,6 @@ internal class ProcessIpc(
 					runtime.isInterceptEnabled = intent.getBooleanExtra(PrefsManager.PREF_INTERCEPT_ENABLED, true)
 					runtime.applyUnlockEnabled(intent.getBooleanExtra(
 						PrefsManager.PREF_HOOK_HAPP_UNLOCK_SETTINGS, false))
-					runtime.isRedirectEnabled = intent.getBooleanExtra(PrefsManager.PREF_REDIRECT_INTENTS, false)
 					Log.d(ModuleIds.LOG_LSP, "RAM Cache updated via Broadcast: ID=${runtime.cachedId}, " +
 						"Spoof=${runtime.isHwidSpoofActive}, Unlock=${runtime.isUnlockHookEnabled}")
 					onCacheUpdated()

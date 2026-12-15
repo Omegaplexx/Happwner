@@ -145,10 +145,11 @@ class LinkDropNoteTest {
 			"settings":{"servers":[{"address":"a.example.com","port":443,"password":"pw"}]},
 			"streamSettings":{"security":"tls","tlsSettings":{"pinnedPeerCertSha256":["$first","$second"]}}}]}"""
 		val stats = convert(body)
-		assertTrue("first pin missing: ${stats.text}",
-			stats.text.contains("pinSHA256=" + LinkParams.enc("$first,$second")))
-		assertFalse("pin list should be carried, not dropped: ${stats.notes}",
-			stats.notes.any { it.contains("pinnedPeerCertSha256") })
+		assertFalse("multiple pins cannot be represented by Hysteria2 URI: ${stats.notes}",
+			stats.text.contains("://"))
+		assertTrue("missing refusal note: ${stats.notes}", stats.notes.any {
+			"hysteria2 URI has no representation for multiple TLS pins" in it
+		})
 	}
 
 	// Shadowsocks over WebSocket is the v2ray-plugin in websocket mode, the same wire format, and

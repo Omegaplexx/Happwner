@@ -14,7 +14,6 @@ internal class HookRuntimeState {
 	@Volatile var isHwidSpoofActive: Boolean = false
 	@Volatile var isInterceptEnabled: Boolean = false
 	@Volatile var isUnlockHookEnabled: Boolean = false
-	@Volatile var isRedirectEnabled: Boolean = false
 	@Volatile var realAndroidId: String? = null
 
 	val initializationLock = Any()

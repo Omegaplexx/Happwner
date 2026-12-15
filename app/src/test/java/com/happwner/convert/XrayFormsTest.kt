@@ -1271,13 +1271,15 @@ class XrayFormsTest {
 		fun salamander(size: String) =
 			"""{"type":"salamander","settings":{"password":"o","packetSize":$size}}"""
 		val refused = mapOf(
-			salamander("\"-5-10\"") to "gecko takes",
-			salamander("\"0-10\"") to "gecko takes",
-			salamander("\"100-2049\"") to "gecko takes",
-			"""{"type":"gecko","settings":{"password":"o"}}""" to "mask \"gecko\" is no mask type Xray has"
+			salamander("\"-5-10\"") to ("gecko takes" to "hysteria2 URI cannot preserve salamander packetSize"),
+			salamander("\"0-10\"") to ("gecko takes" to "hysteria2 URI cannot preserve salamander packetSize"),
+			salamander("\"100-2049\"") to ("gecko takes" to "hysteria2 URI cannot preserve salamander packetSize"),
+			"""{"type":"gecko","settings":{"password":"o"}}""" to
+				("mask \"gecko\" is no mask type Xray has" to "mask \"gecko\" is no mask type Xray has")
 		)
 		val linksOnly = ConversionFlags(true, false, false, false)
-		for ((mask, reason) in refused) {
+		for ((mask, reasons) in refused) {
+			val (reason, uriReason) = reasons
 			val body = node(mask)
 			assertFalse(mask, SingBoxConverter.convert(body, "N") is SingBoxConverter.Result.Ok)
 			val mihomo = MihomoConverter.convert(body)
@@ -1285,7 +1287,7 @@ class XrayFormsTest {
 			assertTrue("$mask: $mihomo", reason in mihomo.toString())
 			val link = SubscriptionConverter.convertWithStats(body, linksOnly)
 			assertFalse(link.text, link.text.contains("://"))
-			assertTrue("$mask: ${link.notes}", link.notes.any { reason in it })
+			assertTrue("$mask: ${link.notes}", link.notes.any { uriReason in it })
 		}
 		val kept = MihomoConverter.convert(node(salamander("\"1-2048\""))) as MihomoConverter.Result.Ok
 		assertTrue(kept.yaml, kept.yaml.contains("obfs-max-packet-size: 2048"))

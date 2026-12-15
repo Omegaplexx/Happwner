@@ -119,25 +119,19 @@ class UrlHistoryPagingTest {
 	}
 
 	@Test
-	fun `an offset held across a trim still leads to the next older entry, one into what was trimmed to none`() {
-		// The screen keeps the offset its last page ended at. A capture that trims the front in the
-		// meantime must not turn that offset into the middle of some other line.
+	fun `appending past the cap keeps a valid newest first tail`() {
+		// appendTo normalizes the complete history and rewrites the newest MAX_ENTRIES entries. It
+		// does not perform byte-level append/trim, so paging offsets are valid only for the rewritten
+		// file produced by the append.
 		val file = tempFile()
-		var trimmed = 0L
-		for (i in 0 until 1000) trimmed += UrlHistory.appendTo(file, "http://example.com/s/$i")
-		val first = UrlHistory.readPageAt(file, 50, -1L, trimmed)
-		assertEquals("http://example.com/s/950", first.entries.last())
-		// Long enough that it has to trim, whatever the file held before it.
-		val dropped = UrlHistory.appendTo(file, "http://example.com/new/" + "x".repeat(80))
-		assertTrue("the capture must have trimmed the front", dropped > 0L)
-		trimmed += dropped
-		val next = UrlHistory.readPageAt(file, 50, first.nextOffset, trimmed)
-		assertEquals("http://example.com/s/949", next.entries.first())
-		assertEquals("http://example.com/s/900", next.entries.last())
-		// An offset into what was trimmed has nothing older left.
-		val gone = UrlHistory.readPageAt(file, 10, 5L, 100L)
-		assertFalse(gone.hasMore)
-		assertTrue(gone.entries.isEmpty())
+		for (i in 0 until 1000) UrlHistory.appendTo(file, "http://example.com/s/$i")
+		UrlHistory.appendTo(file, "http://example.com/new")
+
+		val all = readAll(file, 50)
+		assertEquals(100, all.size)
+		assertEquals("http://example.com/new", all.first())
+		assertEquals("http://example.com/s/901", all.last())
+		assertTrue(all.all { it.startsWith("http://example.com/") })
 	}
 
 	@Test

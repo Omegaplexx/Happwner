@@ -53,9 +53,9 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import com.happwner.R
 import com.happwner.bridge.BridgeController
 import com.happwner.bridge.BridgeLink
-import com.happwner.client.HappanionBridge
 import com.happwner.companion.CompanionApp
 import com.happwner.companion.CompanionSession
+import com.happwner.patcher.InstalledApp
 import com.happwner.data.ModuleStatus
 import com.happwner.data.PrefsManager
 import com.happwner.patcher.AppIcons
@@ -99,9 +99,11 @@ class SettingsFragment : Fragment() {
 		private const val DIALOG_INFO = "info"
 		private const val DIALOG_XPOSED = "xposed"
 		private const val DIALOG_HAPPANION = "happanion"
+		private const val PAGE_COMPANION_INSTALLED = "companion_installed_apps"
 		private const val DIALOG_PATCHER = "patcher"
 		private const val DIALOG_PATCHED = "patched"
 		private const val DIALOG_PATCH_ERROR = "patch_error"
+		private const val DIALOG_COMPANION_ERROR = "companion_error"
 
 		private const val PAGE_INSTALLED_APPS = "patcher_installed_apps"
 		// Icons loaded ahead for the first rows, so the list page opens with them on screen.
@@ -117,6 +119,10 @@ class SettingsFragment : Fragment() {
 
 	// The same for the patcher dialog.
 	private var patcherPage: String? = null
+	private var companionPages: DialogPages? = null
+	private var companionAppsJob: Job? = null
+	private var companionApps: List<InstalledApp>? = null
+	private var companionUninstallPending = false
 
 	// Runs the tick's colour across, and is kept so a second tick cancels the first.
 	private var checkboxTintAnimator: ValueAnimator? = null
@@ -218,6 +224,10 @@ class SettingsFragment : Fragment() {
 			registerPrefsListener()
 			refreshDynamicState()
 			// Coming back from the system installer/uninstaller lands here.
+			if (companionUninstallPending) {
+				companionUninstallPending = false
+				InstalledApps.invalidate()
+			}
 			refreshHappanionDialogIfShowing()
 		}
 	}
@@ -328,6 +338,7 @@ class SettingsFragment : Fragment() {
 			DIALOG_HAPPANION -> showHappanionDialog()
 			DIALOG_PATCHER -> showPatcherDialog(patcherPage)
 			DIALOG_PATCHED, DIALOG_PATCH_ERROR -> showPatchResult()
+			DIALOG_COMPANION_ERROR -> showCompanionFailure()
 			// Every tag passed to trackDialog needs a branch above.
 			else -> Log.w(
 				TAG,
@@ -354,8 +365,16 @@ class SettingsFragment : Fragment() {
 	private fun refreshHappanionDialogIfShowing() {
 		val dialog = currentDialog ?: return
 		if (currentDialogTag != DIALOG_HAPPANION || !dialog.isShowing) return
-		bindCompanionPackageField(dialog.window?.decorView ?: return)
-		applyHappanionInstallButton(dialog)
+		val pages = companionPages ?: return
+		companionAppsJob?.cancel()
+		val ctx = pages.home.context.applicationContext
+		companionAppsJob = viewLifecycleOwner.lifecycleScope.launch {
+			val apps = InstalledApps.list(ctx)
+			if (companionPages !== pages || currentDialog !== dialog) return@launch
+			companionApps = apps
+			bindCompanionPackageField(pages.home, pages)
+			applyHappanionInstallButton(dialog)
+		}
 	}
 
 	private fun refreshDynamicState() {
@@ -688,7 +707,6 @@ class SettingsFragment : Fragment() {
 		bindInterceptLinksItem(dialogView)
 		bindHwidSpoofItem(dialogView)
 		bindUnlockItem(dialogView)
-		bindRedirectItem(dialogView)
 
 		val unlockTargetActive = PrefsManager.isUnlockTargetActiveForModule(ctx)
 		dialogView.findViewById<View>(R.id.itemUnlock)?.visibility =
@@ -764,19 +782,10 @@ class SettingsFragment : Fragment() {
 		fun showInfo() = showPatchInfo(patchSource, textPackageName, textVersionName)
 		showInfo()
 
-		fun installedAppsPage() = DialogPages.Page(
-			fromHtml(getString(R.string.dialog_title_installed_apps)),
-			PAGE_INSTALLED_APPS,
-			buttons = false,
-			textInput = true,
-			tall = true
-		) { parent ->
-			InstalledAppsPicker { app ->
-				patchSource = PatchSource.Installed(app)
-				inputTarget.setText(app.label, false)
-				showInfo()
-				pages.close()
-			}.create(parent)
+		fun installedAppsPage() = installedAppsPage(pages, PAGE_INSTALLED_APPS) { app ->
+			patchSource = PatchSource.Installed(app)
+			inputTarget.setText(app.label, false)
+			showInfo()
 		}
 
 		val releases = PatchTarget.entries
@@ -823,14 +832,8 @@ class SettingsFragment : Fragment() {
 		options: List<String>,
 		current: String,
 		onPick: (Int) -> Unit
-	) = setOptions(ArrayAdapter(context, AndroidR.layout.simple_list_item_1, options), current, onPick)
-
-	private fun AutoCompleteTextView.setOptions(
-		adapter: ArrayAdapter<String>,
-		current: String,
-		onPick: (Int) -> Unit
 	) {
-		setAdapter(adapter)
+		setAdapter(ArrayAdapter(context, AndroidR.layout.simple_list_item_1, options))
 		setText(current, false)
 		setOnItemClickListener { _, _, position, _ -> onPick(position) }
 	}
@@ -858,11 +861,24 @@ class SettingsFragment : Fragment() {
 	}
 
 	private fun warmUpInstalledApps(ctx: Context) {
-		InstalledApps.refresh(ctx)
+		InstalledApps.preload(ctx)
 		patcherWarmupJob?.cancel()
 		patcherWarmupJob = viewLifecycleOwner.lifecycleScope.launch {
 			AppIcons.prefetch(ctx, InstalledApps.list(ctx).take(WARMUP_ICONS))
 		}
+	}
+
+	private fun installedAppsPage(pages: DialogPages, key: String, onPick: (InstalledApp) -> Unit) = DialogPages.Page(
+		fromHtml(getString(R.string.dialog_title_installed_apps)),
+		key,
+		buttons = false,
+		textInput = true,
+		tall = true
+	) { parent ->
+		InstalledAppsPicker { app ->
+			onPick(app)
+			pages.close()
+		}.create(parent)
 	}
 
 	// Follows the run: its dialog while it works, then how it ended. Begun with the view, so a screen
@@ -1003,27 +1019,27 @@ class SettingsFragment : Fragment() {
 	private fun showPatchResult() {
 		val act = activity ?: return
 		val result = PatchSession.result.value ?: return
-		val installed = result is PatchSession.Result.Installed
-		val tag = if (installed) DIALOG_PATCHED else DIALOG_PATCH_ERROR
-		if (alreadyShowing(tag)) return
-		val builder = AnimatedDialogBuilder(act)
-		when (result) {
-			is PatchSession.Result.Installed -> describeInstalled(builder, result.source)
-			is PatchSession.Result.DownloadFailed ->
-				describeError(builder, getString(R.string.msg_patch_download_failed, result.name))
-			is PatchSession.Result.InstallFailed ->
-				describeError(builder, getString(R.string.msg_patch_install_failed, result.message ?: "?"))
-			is PatchSession.Result.PatchFailed -> describeError(builder, result.text)
+		if (result !is PatchSession.Result.Installed) {
+			val text = when (result) {
+				is PatchSession.Result.DownloadFailed -> getString(R.string.msg_patch_download_failed, result.name)
+				is PatchSession.Result.InstallFailed -> getString(R.string.msg_patch_install_failed, result.message ?: "?")
+				is PatchSession.Result.PatchFailed -> result.text
+				else -> return
+			}
+			showErrorDialog(DIALOG_PATCH_ERROR, text) { PatchSession.acknowledge(result) }
+			return
 		}
+		if (alreadyShowing(DIALOG_PATCHED)) return
+		val builder = AnimatedDialogBuilder(act)
+		describeInstalled(builder, result.source)
 		val dialog = builder.showAnimated()
-		if (result is PatchSession.Result.Installed) wireDetailsButton(dialog, result.source.packageName)
-		if (!installed) dialog.findViewById<TextView>(AndroidR.id.message)?.setTextIsSelectable(true)
+		wireDetailsButton(dialog, result.source.packageName)
 		// Before trackDialog, whose own listener clears the dialog this one is told apart by: a dialog
 		// put back for a new screen is not one the person has seen.
 		dialog.setOnExternalDismissListener {
 			if (currentDialog === dialog) PatchSession.acknowledge(result)
 		}
-		trackDialog(tag, dialog)
+		trackDialog(DIALOG_PATCHED, dialog)
 	}
 
 	// Details opens the app's system screen. Its own listener, so the dialog stays for the person
@@ -1051,11 +1067,19 @@ class SettingsFragment : Fragment() {
 	}
 
 	// The error and nothing else: it is on the screen, to be read or selected and copied by hand.
-	private fun describeError(builder: AnimatedDialogBuilder, text: String) {
-		builder
+	private fun showErrorDialog(tag: String, text: String, acknowledge: () -> Unit) {
+		val act = activity ?: return
+		if (alreadyShowing(tag)) return
+		val dialog = AnimatedDialogBuilder(act)
 			.setTitle(fromHtml(getString(R.string.dialog_title_error)))
 			.setMessage(text)
 			.setPositiveButton(fromHtml(getString(R.string.btn_ok)), null)
+			.showAnimated()
+		dialog.findViewById<TextView>(AndroidR.id.message)?.setTextIsSelectable(true)
+		dialog.setOnExternalDismissListener {
+			if (currentDialog === dialog) acknowledge()
+		}
+		trackDialog(tag, dialog)
 	}
 
 	private fun openSystemScreen(request: PatchSession.Request, uninstallLauncher: ActivityResultLauncher<Intent>) {
@@ -1072,29 +1096,20 @@ class SettingsFragment : Fragment() {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 				launch { CompanionSession.busy.collect { refreshHappanionDialogIfShowing() } }
 				launch { CompanionSession.progress.collect(::showCompanionProgress) }
-				launch { CompanionSession.failures.collect(::showCompanionFailure) }
+				launch { CompanionSession.failure.collect { showCompanionFailure() } }
 				launch { CompanionSession.requests.collect { openSystemScreen(it, companionUninstallLauncher) } }
 			}
 		}
 	}
 
-	private fun showCompanionFailure(failure: CompanionSession.Failure) {
-		val ctx = context ?: return
-		if (failure == CompanionSession.Failure.Download) {
-			AnimatedDialogBuilder(ctx)
-				.setTitle(getString(R.string.setting_header_happanion))
-				.setMessage(getString(R.string.msg_companion_download_unavailable,
-					"https://api.github.com/repos/${HappanionBridge.REPO}/releases/latest"))
-				.setPositiveButton(getString(R.string.btn_ok), null)
-				.showAnimated()
-			return
-		}
+	private fun showCompanionFailure() {
+		val failure = CompanionSession.failure.value ?: return
 		val text = when (failure) {
-			CompanionSession.Failure.Download -> getString(R.string.toast_happanion_download_failed)
-			is CompanionSession.Failure.Prepare -> getString(R.string.toast_companion_prepare_failed, failure.text)
-			CompanionSession.Failure.Install -> getString(R.string.toast_companion_install_failed)
+			CompanionSession.Failure.Download -> getString(R.string.msg_patch_download_failed, "Happanion")
+			is CompanionSession.Failure.Prepare -> failure.text
+			is CompanionSession.Failure.Install -> getString(R.string.msg_patch_install_failed, failure.message ?: "?")
 		}
-		Toast.makeText(ctx, text, Toast.LENGTH_LONG).show()
+		showErrorDialog(DIALOG_COMPANION_ERROR, text) { CompanionSession.acknowledge(failure) }
 	}
 
 	private fun bindHappanionCardItem(view: View) {
@@ -1106,67 +1121,91 @@ class SettingsFragment : Fragment() {
 	private fun showHappanionDialog() {
 		if (alreadyShowing(DIALOG_HAPPANION)) return
 		val act = activity ?: return
-		val dialogView = layoutInflater.inflate(R.layout.dialog_happanion, null)
-		bindCompanionPackageField(dialogView)
+		val title = fromHtml(getString(R.string.setting_header_happanion))
+		companionApps = InstalledApps.cached()
+		val pages = DialogPages(act, title) {
+			layoutInflater.inflate(R.layout.dialog_happanion, it, false)
+		}
+		companionPages = pages
+		val dialogView = pages.home
+		bindCompanionPackageField(dialogView, pages)
 		dialogView.findViewById<TextView>(R.id.textCompanionInfo).text = fromHtml(getString(R.string.msg_companion_info))
 
 		// The label and listener are set again in applyHappanionInstallButton once the dialog
 		// exists, so returning from the uninstaller swaps "Uninstall" for "Install" in place.
 		val dialog = AnimatedDialogBuilder(act)
-			.setTitle(fromHtml(getString(R.string.setting_header_happanion)))
-			.setView(dialogView)
-			.setNeutralButton(fromHtml(getString(R.string.btn_info)), null)
+			.setTitle(title)
+			.setView(pages.view)
 			.setNegativeButton(fromHtml(getString(R.string.btn_install)), null)
 			.setPositiveButton(fromHtml(getString(R.string.btn_ok)), null)
 			.showAnimated()
 
-		// Own listener, not the deferred one, so it doesn't close the dialog either - same
-		// reason as the Install/Uninstall button below.
-		dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.setOnClickListener {
-			try { startActivity(HappanionBridge.projectPageIntent()) } catch (_: Throwable) {}
-		}
 		applyHappanionInstallButton(dialog)
+		pages.attach(dialog)
 		trackDialog(DIALOG_HAPPANION, dialog)
+		dialog.setOnExternalDismissListener {
+			if (companionPages === pages) {
+				companionPages = null
+				companionAppsJob?.cancel()
+			}
+			patcherWarmupJob?.cancel()
+		}
+		warmUpInstalledApps(act.applicationContext)
 	}
 
 	// An installed Happanion is authoritative; otherwise use the last choice or the common default.
 	private fun companionPackage(ctx: Context): String {
-		CompanionApp.installed(ctx).firstOrNull()?.let { return it }
+		companionApps?.firstOrNull { it.isCompanion }?.let { return it.packageName }
 		val chosen = PrefsManager.getSafePrefs(ctx).getString(PrefsManager.PREF_COMPANION_PACKAGE, null)
-		return chosen?.takeIf { name -> CompanionApp.targets.any { it.packageName == name } }
+		return chosen?.takeIf { it.isNotBlank() }
 			?: PrefsManager.HAPP_PKG_PRIMARY
 	}
 
-	private fun bindCompanionPackageField(dialogView: View) {
+	private fun bindCompanionPackageField(dialogView: View, pages: DialogPages) {
 		val ctx = dialogView.context
 		val targets = CompanionApp.targets
-		val installed = CompanionApp.installed(ctx).firstOrNull()
+		val installed = companionApps?.firstOrNull { it.isCompanion }
 		val field = dialogView.findViewById<AutoCompleteTextView>(R.id.inputCompanionPackage)
-		field.setOptions(CompanionTargetAdapter(ctx, targets), installed ?: companionPackage(ctx)) { position ->
+		val choices = targets.map { getString(it.label) } + getString(R.string.label_patcher_installed)
+		val selectedPackage = installed?.packageName ?: companionPackage(ctx)
+		val prefs = PrefsManager.getSafePrefs(ctx)
+		val label = targets.firstOrNull { it.packageName == selectedPackage }?.let { getString(it.label) }
+			?: prefs.getString(PrefsManager.PREF_COMPANION_LABEL, null)?.takeIf {
+				prefs.getString(PrefsManager.PREF_COMPANION_PACKAGE, null) == selectedPackage
+			}
+			?: companionApps?.firstOrNull { it.packageName == selectedPackage }?.label
+			?: getString(R.string.label_patcher_installed)
+		field.setOptions(choices, label) { position ->
 			if (installed != null) return@setOptions
-				PrefsManager.getSafePrefs(ctx).edit { putString(PrefsManager.PREF_COMPANION_PACKAGE, targets[position].packageName) }
-				refreshHappanionDialogIfShowing()
+			if (position == choices.lastIndex) {
+				// Opening the picker is not a selection; Back must leave the field unchanged.
+				field.setText(label, false)
+				pages.open(installedAppsPage(pages, PAGE_COMPANION_INSTALLED) { app ->
+					prefs.edit {
+						putString(PrefsManager.PREF_COMPANION_PACKAGE, app.packageName)
+						putString(PrefsManager.PREF_COMPANION_LABEL, app.label)
+					}
+					bindCompanionPackageField(dialogView, pages)
+					currentDialog?.let { applyHappanionInstallButton(it) }
+				})
+				return@setOptions
 			}
-		val selectedPackage = installed ?: companionPackage(ctx)
-		field.setText(getString(targets.first { it.packageName == selectedPackage }.label), false)
-		if (installed != null) {
-			field.isEnabled = false
-			field.isFocusable = false
-			field.isFocusableInTouchMode = false
-			(generateSequence(field.parent as? View) { it.parent as? View }
-				.firstOrNull { it is DropdownLayout } as? DropdownLayout)?.apply {
-				isEnabled = false
-				endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_NONE
+			prefs.edit {
+				putString(PrefsManager.PREF_COMPANION_PACKAGE, targets[position].packageName)
+				remove(PrefsManager.PREF_COMPANION_LABEL)
 			}
-		} else {
-			field.isEnabled = true
-			field.isFocusable = true
-			field.isFocusableInTouchMode = true
-			(generateSequence(field.parent as? View) { it.parent as? View }
-				.firstOrNull { it is DropdownLayout } as? DropdownLayout)?.apply {
-				isEnabled = true
-				endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_DROPDOWN_MENU
-			}
+			bindCompanionPackageField(dialogView, pages)
+			currentDialog?.let { applyHappanionInstallButton(it) }
+		}
+		val editable = installed == null
+		field.isEnabled = editable
+		field.isFocusable = editable
+		field.isFocusableInTouchMode = editable
+		(generateSequence(field.parent as? View) { it.parent as? View }
+			.firstOrNull { it is DropdownLayout } as? DropdownLayout)?.apply {
+			isEnabled = editable
+			endIconMode = if (editable) com.google.android.material.textfield.TextInputLayout.END_ICON_DROPDOWN_MENU
+				else com.google.android.material.textfield.TextInputLayout.END_ICON_NONE
 		}
 	}
 
@@ -1191,22 +1230,27 @@ class SettingsFragment : Fragment() {
 		val ctx = context ?: return
 		val button = dialog.getButton(DialogInterface.BUTTON_NEGATIVE) ?: return
 		val packageName = companionPackage(ctx)
-		val installed = CompanionApp.isCompanion(ctx, packageName)
+		val installed = companionApps?.any { it.packageName == packageName && it.isCompanion } == true
 
 		button.text = fromHtml(getString(if (installed) R.string.btn_uninstall else R.string.btn_install))
-		button.isEnabled = !CompanionSession.busy.value
+		button.isEnabled = companionApps != null && !CompanionSession.busy.value
 		button.setOnClickListener {
-			if (installed) {
+			val packageName = companionPackage(ctx)
+			if (companionApps?.any { it.packageName == packageName && it.isCompanion } == true) {
 				// Off until onResume enables it again, so a double tap opens the uninstaller once.
 				button.isEnabled = false
 				try {
+					companionUninstallPending = true
 					startActivity(LSPortableRunner.uninstallIntent(packageName))
 				} catch (_: Throwable) {
+					companionUninstallPending = false
 					button.isEnabled = true
 				}
 			} else {
 				button.isEnabled = false
-				dialog.dismissAnimated { CompanionSession.start(ctx, packageName) }
+				dialog.dismissAnimated {
+					CompanionSession.start(ctx, packageName)
+				}
 			}
 		}
 	}
@@ -1300,19 +1344,6 @@ class SettingsFragment : Fragment() {
 			PrefsManager.getSafePrefs(ctx).edit {
 				putBoolean(PrefsManager.PREF_HOOK_HAPP_UNLOCK_SETTINGS, checked)
 			}
-			switch.isChecked = checked
-			PrefsManager.broadcastSettings(ctx)
-		}
-		item.setOnClickListener { update(!switch.isChecked) }
-	}
-
-	private fun bindRedirectItem(view: View) {
-		val item = view.findViewById<View>(R.id.itemRedirect)
-		val switch = view.findViewById<SwitchMaterial>(R.id.switchRedirect)
-		val ctx = requireContext()
-		switch.isChecked = PrefsManager.isRedirectIntentsEnabled(ctx)
-		val update: (Boolean) -> Unit = { checked ->
-			PrefsManager.getSafePrefs(ctx).edit { putBoolean(PrefsManager.PREF_REDIRECT_INTENTS, checked) }
 			switch.isChecked = checked
 			PrefsManager.broadcastSettings(ctx)
 		}

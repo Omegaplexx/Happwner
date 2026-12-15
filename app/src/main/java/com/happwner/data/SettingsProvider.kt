@@ -62,8 +62,6 @@ class SettingsProvider : ContentProvider() {
 					PrefsManager.isInterceptEnabled(context))
 				putBoolean(PrefsManager.PREF_HOOK_HAPP_UNLOCK_SETTINGS,
 					PrefsManager.isUnlockHookEnabled(context))
-				putBoolean(PrefsManager.PREF_REDIRECT_INTENTS,
-					PrefsManager.isRedirectIntentsEnabled(context))
 			}
 			// Persist a captured subscription URL into history and notify the UI
 			METHOD_SAVE_URL -> {

@@ -81,7 +81,7 @@ class JsonDepthTest {
 			""""users":[{"id":"11111111-1111-1111-1111-111111111111"}]}]},""" +
 			""""streamSettings":{"network":"tcp","security":"tls"}}]}"""
 		val bomb = "{\"outbounds\":[" + "[".repeat(8000) + "]".repeat(8000) + "]}"
-		val body = "$good\n$bomb\n$good"
+		val body = "$good\n$bomb\n${good.replace("NodeA", "NodeB").replace("a.example", "b.example")}"
 
 		var out: String? = null
 		var escaped: Throwable? = null

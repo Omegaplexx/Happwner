@@ -47,6 +47,26 @@ class RepackagerTest {
 	}
 
 	@Test
+	fun `changing package and adding schemes produces valid chunk sizes`() {
+		val source = RepackFixtures.write(entries, folder.newFile("template.apk"))
+		val target = folder.newFile("replacement.apk")
+		Repackager.repack(source, "com.example.replacement", listOf("transfer", "client+import"), identity, target)
+		ZipFile(target).use { zip ->
+			val data = bytes(zip, "AndroidManifest.xml")
+			assertEquals("com.example.replacement", AxmlManifest.packageName(data))
+			assertTrue(AxmlManifest.schemes(data).containsAll(listOf("transfer", "client+import")))
+			val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+			var at = 8
+			while (at < data.size) {
+				val size = buffer.getInt(at + 4)
+				assertTrue(size >= 8)
+				at += size
+			}
+			assertEquals(data.size, at)
+		}
+	}
+
+	@Test
 	fun `the old signature files are replaced by new ones`() {
 		ZipFile(repack()).use { zip ->
 			assertNotNull(zip.getEntry("META-INF/MANIFEST.MF"))

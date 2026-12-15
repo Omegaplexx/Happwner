@@ -122,8 +122,10 @@ class InstalledAppsPickerTest {
 		type("BET")
 		assertTrue(waitFor { list.adapter!!.itemCount == 1 })
 		type("example.alp")
-		assertTrue(waitFor { list.adapter!!.itemCount == 1 })
-		idle(100)
+		assertTrue(waitFor {
+			list.adapter!!.itemCount == 1 && list.findViewHolderForAdapterPosition(0)?.itemView
+				?.findViewById<TextView>(R.id.textAppLabel)?.text?.toString() == "Alpha"
+		})
 		assertEquals(listOf("Alpha"), labels())
 		type("zzz")
 		assertTrue(waitFor { list.adapter!!.itemCount == 0 })

@@ -1,6 +1,9 @@
 package com.happwner.patcher
 
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -10,11 +13,14 @@ import android.os.Build
 import android.os.Process
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
+import androidx.core.content.ContextCompat
 import com.happwner.R
+import com.happwner.companion.CompanionApp
 import java.io.File
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -33,7 +39,8 @@ data class InstalledApp(
 	val label: String,
 	val versionName: String,
 	val apks: List<File>,
-	val updatedAt: Long
+	val updatedAt: Long,
+	val isCompanion: Boolean = false
 ) {
 	// What the search matches against, lowercased once instead of on every keystroke.
 	val searchKey: String = "$label\n$packageName".lowercase()
@@ -52,24 +59,70 @@ object InstalledApps {
 
 	private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 	private var latest: Deferred<List<InstalledApp>>? = null
+	@Volatile private var snapshot: List<InstalledApp>? = null
+	private var generation = 0
+	private val watchingPackages = AtomicBoolean(false)
+
+	fun cached(): List<InstalledApp>? = snapshot
+
+	// Both dialogs and the picker share an in-flight or completed read.
+	@Synchronized
+	fun preload(context: Context): Deferred<List<InstalledApp>> = latest ?: refresh(context)
+
+	@Synchronized
+	fun invalidate() {
+		generation++
+		latest = null
+		snapshot = null
+	}
 
 	// Starts reading the list afresh; the warm-up and the list page then share this one read.
 	@Synchronized
 	fun refresh(context: Context): Deferred<List<InstalledApp>> {
 		val app = context.applicationContext
-		return scope.async { read(app) }.also { latest = it }
+		val version = ++generation
+		snapshot = null
+		return scope.async {
+			watchPackages(app)
+			read(app).also { apps ->
+				synchronized(this@InstalledApps) { if (generation == version) snapshot = apps }
+			}
+		}.also { latest = it }
 	}
 
 	// An empty list if the read failed: the page then says nothing was found.
 	suspend fun list(context: Context): List<InstalledApp> {
-		val read = synchronized(this) { latest } ?: refresh(context)
-		return try {
-			read.await()
-		} catch (e: CancellationException) {
-			throw e
-		} catch (_: Exception) {
-			emptyList()
+		while (true) {
+			val read = preload(context)
+			val apps = try {
+				read.await()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (_: Exception) {
+				// A failed read is not a reusable cache entry; the next opening can retry.
+				synchronized(this) { if (latest === read) latest = null }
+				return emptyList()
+			}
+			// An install may have invalidated an older read while this caller was waiting.
+			if (synchronized(this) { latest === read }) return apps
 		}
+	}
+
+	private fun watchPackages(context: Context) {
+		if (!watchingPackages.compareAndSet(false, true)) return
+		val filter = IntentFilter().apply {
+			addAction(Intent.ACTION_PACKAGE_ADDED)
+			addAction(Intent.ACTION_PACKAGE_REMOVED)
+			addAction(Intent.ACTION_PACKAGE_REPLACED)
+			addAction(Intent.ACTION_PACKAGE_CHANGED)
+			addDataScheme("package")
+		}
+		ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+			override fun onReceive(context: Context, intent: Intent) {
+				invalidate()
+				preload(context)
+			}
+		}, filter, ContextCompat.RECEIVER_EXPORTED)
 	}
 
 	private suspend fun read(context: Context): List<InstalledApp> = coroutineScope {
@@ -93,15 +146,16 @@ object InstalledApps {
 		label = app.loadLabel(pm).toString(),
 		versionName = info.versionName ?: "?",
 		apks = (listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()).map { File(it) },
-		updatedAt = info.lastUpdateTime
+		updatedAt = info.lastUpdateTime,
+		isCompanion = CompanionApp.isCompanion(app)
 	)
 
 	@Suppress("DEPRECATION")
 	private fun installedPackages(pm: PackageManager): List<PackageInfo> =
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
+			pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
 		} else {
-			pm.getInstalledPackages(0)
+			pm.getInstalledPackages(PackageManager.GET_META_DATA)
 		}
 }
 

@@ -33,7 +33,7 @@ internal object XrayKeys {
 		"metadataOnly", "method", "minVersion", "mldsa65Verify", "mode", "mtu", "multiMode", "mux", "name",
 		"network", "noGRPCHeader", "noSSEHeader", "noises", "obfs", "obfs-password", "obfsPassword",
 		"observatory", "outbound", "outboundTag", "outbounds", "packetEncoding", "packets",
-		"pass", "password",
+		"pass", "packetSize", "password",
 		"path", "peers", "permit_without_stream", "pinSHA256", "pingConfig", "pinnedPeerCertSha256",
 		"pinnedPeerCertificateChainSha256", "pinnedPeerCertificatePublicKeySha256", "plugin", "pluginOpts",
 		"plugin_opts", "policy", "port", "ports", "preSharedKey", "probeInterval", "probeURL", "process",
@@ -56,7 +56,7 @@ internal object XrayKeys {
 		"user", "user_agent", "username", "users", "uuid", "value", "verifyPeerCertByName",
 		"verifyPeerCertInNames", "version", "vlessRoute", "vnext", "webhook", "websocketSettings",
 		"workers", "wsSettings", "xPaddingHeader", "xPaddingKey",
-		"xPaddingMethod", "xPaddingObfsMode", "xPaddingPlacement", "xhttpSettings", "xmux", "xtlsSettings",
+		"xPaddingBytes", "xPaddingMethod", "xPaddingObfsMode", "xPaddingPlacement", "xhttpSettings", "xmux", "xtlsSettings",
 		"xudpConcurrency"
 	)
 

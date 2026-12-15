@@ -210,15 +210,6 @@ class SettingsDialogTest {
 		assertEquals(1, settingsSent(before))
 		assertEquals(false, sent().last().getBooleanExtra(PrefsManager.PREF_INTERCEPT_ENABLED, true))
 
-		val switch = decor(dialog).findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.switchRedirect)
-		assertTrue(switch.isChecked)
-		decor(dialog).findViewById<View>(R.id.itemRedirect).performClick()
-		assertFalse(switch.isChecked)
-		assertFalse(PrefsManager.isRedirectIntentsEnabled(activity))
-		assertEquals(2, settingsSent(before))
-		assertEquals(false, sent().last().getBooleanExtra(PrefsManager.PREF_REDIRECT_INTENTS, true))
-		decor(dialog).findViewById<View>(R.id.itemRedirect).performClick()
-		assertTrue(PrefsManager.isRedirectIntentsEnabled(activity))
 	}
 
 	private fun hooksDialogCard(): View {
