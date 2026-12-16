@@ -5,13 +5,13 @@
 
 	<string name="label_captured_urls">Captured links</string>
 	<string name="label_result">Result</string>
-	<string name="label_xposed_active">Xposed</string>
+	<string name="label_xposed_active" translatable="false">Xposed</string>
 	<string name="label_lspatch_active" translatable="false">LSPatch</string>
 	<string name="label_xposed_lspatch_active" translatable="false">Xposed + LSPatch</string>
 	<string name="label_xposed_status">Status: %1$s</string>
 	<string name="label_hwid_unknown">HWID is unknown. Enter manually\nor launch the target app</string>
 	<string name="label_history_empty">Nothing here yet. Import or update a subscription in your app — the decrypted links will appear here.</string>
-	<string name="label_result_default"><![CDATA[Fill in the three fields above and click the <b>Profiles</b> button—your subscription configurations will appear here, and you\'ll be able to copy them into any proxy client. The <b>Subscription</b> button allows you to update profiles in other apps via the Bridge service.]]></string>
+	<string name="label_result_default"><![CDATA[Fill in the three fields above and click the <b>Profiles</b> button — your subscription configurations will appear here, and you\'ll be able to copy them into any proxy client. The <b>Subscription</b> button allows you to update profiles in other apps via the Bridge service.]]></string>
 	<string name="label_intercept_hwid">Spoof HWID</string>
 	<string name="label_intercept_hwid_desc">Forcefully replace Hardware ID in target apps with the value from Happwner</string>
 	<string name="label_hwid_spoof_enable_field">Enable spoofing by tapping the pencil on the main screen</string>
@@ -45,16 +45,16 @@
 		• <tt>incy://add</tt><br>
 		• <tt>incy://import</tt><br>
 		• <tt>http://127.0.0.1:8166</tt> (Happwner Bridge link)]]></string>
-	<string name="info_hwid_title" translatable="false">Hardware ID</string>
-	<string name="info_hwid_msg">The device identifier. When a subscription is requested, it is sent to the VPN provider and added to the list of connected devices. HWID spoofing lets you request a subscription on behalf of another device.</string>
-	<string name="info_ua_title" translatable="false">User-Agent</string>
-	<string name="info_ua_msg">When requesting subscriptions, all VPN apps report information about themselves to the provider (usually name and version). Happwner lets you request subscriptions on behalf of any app allowed by the VPN provider.</string>
+	<string name="info_hwid_title">Device ID</string>
+	<string name="info_hwid_msg">Specifies which device is requesting the subscription. The provider identifies the number of devices connected to the subscription based on the number of HWID values passed to it.</string>
+	<string name="info_ua_title">Requesting application</string>
+	<string name="info_ua_msg">Specifies which app is requesting the subscription. Depending on the selection, the provider may return profiles in different formats.</string>
 
 	<string name="label_language">Language</string>
 	<string name="label_theme">Theme</string>
 	<string name="label_animations">Animations</string>
 	<string name="setting_lspatch_mode">Intercept links</string>
-	<string name="setting_lspatch_mode_desc">Intercept the target app\'s outgoing links</string>
+	<string name="setting_lspatch_mode_desc">Intercept outgoing links from target apps</string>
 
 	<string name="setting_process_scope_manual">Profiles</string>
 	<string name="setting_process_scope_manual_desc">Conversion of Xray subscriptions when requested from Happwner</string>
@@ -72,14 +72,14 @@
 	<string name="setting_drop_incompatible_singbox">sing-box</string>
 	<string name="setting_drop_incompatible_mihomo">Mihomo</string>
 
-	<string name="setting_header_response_info">Settings for converting VPN provider JSON configurations into formats compatible with other apps. Conversion is configured separately for the Profiles and Subscription buttons.</string>
+	<string name="setting_header_response_info">Settings for converting subsciptions into formats compatible with other apps. Conversion is configured separately for the Profiles and Subscription buttons.</string>
 	<string name="setting_hook_unlock">Unlock profiles</string>
 	<string name="setting_hook_unlock_desc">Unlock export and editing of profiles inside encrypted subscriptions in the Happ and v2RayTun interface</string>
 	<string name="setting_header_xposed" translatable="false">Xposed</string>
 	<string name="setting_header_appearance">Appearance</string>
 
 	<string name="setting_header_decryption">Extras</string>
-	<string name="setting_header_decryption_info">Additional ways to obtain original VPN subscription links when the built-in features are not enough. These methods require extra steps and do not guarantee success.</string>
+	<string name="setting_header_decryption_info"><![CDATA[Additional ways to obtain original subscription links when the built-in features are not enough.<br><br>These methods require extra steps and do not guarantee success.]]></string>
 
 	<string name="setting_header_happanion" translatable="false">Happanion</string>
 	<string name="setting_xposed_card_desc">An alternative way to decrypt links</string>
@@ -116,7 +116,8 @@
 	<string name="dialog_title_installing">Installing</string>
 	<string name="status_companion_manifest">Editing manifest…</string>
 	<string name="dialog_title_error">Error</string>
-	<string name="msg_patch_confirm"><![CDATA[Happwner will embed its Xposed module into the selected app using <a href="https://github.com/Omegaplexx/LSPortable">LSPortable</a>, then offer to install or reinstall it. Reinstalling erases all of the app\'s data. Neither the hooks nor the app itself is guaranteed to work after patching.]]></string>
+	<string name="msg_patch_confirm"><![CDATA[
+<a href="https://github.com/Omegaplexx/LSPortable">LSPortable</a> allows you to embed Xposed modules into apps without requiring root access or installing LSPatch.<br><br>Happwner will download LSPortable, patch the selected app, and display an installation dialog. If the original app is already installed, you will first be prompted to uninstall it.<br><br>The functionality of Xposed hooks or the app itself after patching is not guaranteed.]]></string>
 	<string name="msg_patch_download_failed">Couldn\'t download %1$s, check your connection</string>
 	<string name="dialog_title_patch_installed">App installed</string>
 	<string name="msg_patch_install_failed">Installation failed: %1$s</string>
@@ -132,7 +133,7 @@
 • Open Happwner with three simultaneous taps.]]></string>
 
 	<string name="setting_header_response">Profile processing</string>
-	<string name="filename_result_template" translatable="false">Happwner%1$s%2$s.txt</string>
+	<string name="filename_result_template" translatable="false">Happwned%1$s%2$s.txt</string>
 	<string name="filename_suffix_singbox" translatable="false">_sb</string>
 	<string name="filename_suffix_mihomo" translatable="false">_mh</string>
 	<string name="filename_suffix_uri" translatable="false">_uri</string>
@@ -142,13 +143,13 @@
 	<string name="setting_bridge_lan">Local network</string>
 	<string name="setting_bridge_lan_desc">Accept subscription update requests from other devices on the same network</string>
 	<string name="setting_enable_bridge">Bridge</string>
-	<string name="setting_enable_bridge_desc">A local HTTP service for updating subscriptions in other apps</string>
+	<string name="setting_enable_bridge_desc">A local HTTP server for updating subscriptions in other apps</string>
 	<string name="setting_watchdog" translatable="false">Watchdog</string>
-	<string name="setting_watchdog_desc">Wake the service every 10 seconds for stable background operation. Usually not required</string>
+	<string name="setting_watchdog_desc">Wake the server every 10 seconds to keep it running in the background. Usually not required</string>
 
 	<string name="setting_header_other">Other</string>
 	<string name="setting_advanced">Advanced mode</string>
-	<string name="setting_advanced_desc">Support for identities and fine-tuning subscription requests</string>
+	<string name="setting_advanced_desc">Support for Identities and fine-tuning subscription requests</string>
 
 	<string name="notif_action_hide">Hide</string>
 	<string name="notif_action_disconnect">Disable</string>
@@ -206,7 +207,7 @@
 
 	<string name="ua_default_happ" translatable="false">Happ/4.13.0</string>
 	<string name="ua_default_v2raytun" translatable="false">v2raytun/android</string>
-	<string name="ua_default_incy" translatable="false">INCY/4.0.6</string>
+	<string name="ua_default_incy" translatable="false">INCY/4.0.7</string>
 	<string name="ua_select_title">Select User-Agent</string>
 	<string name="hint_model">Model</string>
 	<string name="hint_os">System</string>
@@ -231,9 +232,7 @@
 	<string name="advanced_import_msg">This link contains extra subscription request parameters. Switch to advanced mode?</string>
 	<string name="ua_prefer_subscription">User-Agent from the subscription</string>
 	<string name="ua_prefer_subscription_info_title">VPN provider\'s User-Agent</string>
-	<string name="ua_prefer_subscription_info_msg"><![CDATA[Some providers send a User-Agent along with the subscription that is needed to get the full server list. Happwner automatically repeats the subscription request using the User-Agent the provider expects.
-		<br><br>
-		Turning this off is not recommended.]]></string>
+	<string name="ua_prefer_subscription_info_msg"><![CDATA[Some providers send a User-Agent along with the subscription that is needed to get the full server list. Happwner automatically repeats the subscription request using the User-Agent the provider expects.<br><br>Turning this off is not recommended.]]></string>
 
 	<string name="cd_clear_history">Clear history</string>
 	<string name="cd_paste_link">Paste link</string>

@@ -67,7 +67,7 @@
 			android:layout_height="wrap_content"
 			android:orientation="vertical"
 			android:paddingHorizontal="@dimen/island_padding"
-			android:paddingBottom="@dimen/spacing_tiny"
+			android:paddingBottom="@dimen/spacing_small"
 			android:visibility="gone">
 
 			<TextView

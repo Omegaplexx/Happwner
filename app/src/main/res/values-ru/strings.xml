@@ -4,13 +4,12 @@
 
 	<string name="label_captured_urls">Перехваченные ссылки</string>
 	<string name="label_result">Результат</string>
-	<string name="label_xposed_active">Xposed</string>
 	<string name="label_xposed_status">Состояние: %1$s</string>
 	<string name="label_hwid_unknown">HWID неизвестен. Введите вручную\nили запустите целевое приложение</string>
 	<string name="label_history_empty">Здесь пока пусто. Импортируйте или обновите подписку в вашем приложении — расшифрованные ссылки появятся тут.</string>
 	<string name="label_result_default"><![CDATA[Заполните три поля выше и нажмите на кнопку <b>Профили</b> — конфигурации вашей подписки появятся здесь, и вы сможете скопировать их в любой прокси-клиент. Кнопка <b>Подписка</b> позволяет обновлять профили в других приложениях через службу Моста.]]></string>
 	<string name="label_intercept_hwid">Подменять HWID</string>
-	<string name="label_intercept_hwid_desc">Заменять идентификатор оборудования в целевых приложениях значением из Happwner</string>
+	<string name="label_intercept_hwid_desc">Заменять идентификатор устройства в целевых приложениях значением из Happwner</string>
 	<string name="label_hwid_spoof_enable_field">Включите подмену, нажав на карандаш на главном экране</string>
 	<string name="label_hwid_spoof_current">Текущий: %1$s</string>
 
@@ -40,19 +39,21 @@
 		&#8226;&nbsp;<tt>incy://import</tt><br>
 		&#8226;&nbsp;<tt>http://127.0.0.1:8166</tt> (ссылка Моста Happwner)
 	]]></string>
-	<string name="info_hwid_msg">Идентификатор устройства. При запросе подписки он передаётся VPN-провайдеру и добавляется в список подключённых устройств. Подмена HWID позволяет запрашивать подписку от имени другого устройства.</string>
-	<string name="info_ua_msg">При запросе подписок все VPN-приложения сообщают провайдерам информацию о себе (обычно название и версию). Happwner позволяет запрашивать подписки от имени любого приложения, разрешённого VPN-провайдером.</string>
+	<string name="info_hwid_title">Идентификатор устройства</string>
+	<string name="info_hwid_msg">Определяет, какое устройство запрашивает подписку. Провайдер ведёт учёт подключённых к подписке устройств по количеству переданных ему значений HWID.</string>
+	<string name="info_ua_title">Запрашивающее приложение</string>
+	<string name="info_ua_msg">Определяет, какое приложение запрашивает подписку. В зависимости от выбора провайдер может возвращать профили в разных форматах.</string>
 
 	<string name="label_language">Язык</string>
 	<string name="label_theme">Тема</string>
 	<string name="label_animations">Анимации</string>
 	<string name="setting_lspatch_mode">Перехватывать ссылки</string>
-	<string name="setting_lspatch_mode_desc">Перехватывать исходящие ссылки из целевого приложения</string>
+	<string name="setting_lspatch_mode_desc">Перехватывать исходящие ссылки из целевых приложений</string>
 
 	<string name="setting_process_scope_manual">Профили</string>
-	<string name="setting_process_scope_manual_desc">Конвертация Xray-подписок при их запросе из Happwner</string>
+	<string name="setting_process_scope_manual_desc">Конвертация Xray-подписок при запросе из Happwner</string>
 	<string name="setting_process_scope_server">Подписка</string>
-	<string name="setting_process_scope_server_desc">Конвертация Xray-подписок при их запросе из других приложений через Мост</string>
+	<string name="setting_process_scope_server_desc">Конвертация Xray-подписок при запросе из других приложений через Мост</string>
 
 	<string name="setting_process_decode_b64">Кодировать в Base64</string>
 	<string name="setting_process_mode_off">Без конвертации</string>
@@ -65,13 +66,13 @@
 	<string name="setting_drop_incompatible_singbox">sing-box</string>
 	<string name="setting_drop_incompatible_mihomo">Mihomo</string>
 
-	<string name="setting_header_response_info">Параметры преобразования JSON-конфигураций VPN-провайдера в совместимые форматы с другими приложениями. Конвертация настраивается отдельно для кнопок «Профили» и «Подписка»</string>
+	<string name="setting_header_response_info">Параметры преобразования подписок в совместимые форматы с другими приложениями. Конвертация настраивается отдельно для кнопок «Профили» и «Подписка»</string>
 	<string name="setting_hook_unlock">Разблокировать профили</string>
 	<string name="setting_hook_unlock_desc">Разблокировать экспорт и изменение профилей зашифрованных подписок внутри интерфейса Happ и v2RayTun</string>
 	<string name="setting_header_appearance">Внешний вид</string>
 
 	<string name="setting_header_decryption">Дополнения</string>
-	<string name="setting_header_decryption_info">Дополнительные способы получения настоящих ссылок на VPN-подписки, если встроенного функционала оказалось недостаточно. Эти методы требуют дополнительных действий с вашей стороны и не гарантируют положительный результат.</string>
+	<string name="setting_header_decryption_info"><![CDATA[Альтернативные методы получения настоящих ссылок на подписки, если встроенного функционала оказалось недостаточно.<br><br>Эти способы требуют дополнительных действий с вашей стороны и не гарантируют положительный результат.]]></string>
 
 	<string name="setting_xposed_card_desc">Альтернативный способ дешифровки ссылок</string>
 	<string name="setting_happanion_card_desc">Приложение-компаньон для перехвата интент-ссылок</string>
@@ -99,7 +100,7 @@
 	<string name="status_companion_manifest">Правка манифеста…</string>
 	<string name="dialog_title_error">Ошибка</string>
 	<string name="msg_patch_confirm"><![CDATA[
-Happwner скачает <a href="https://github.com/Omegaplexx/LSPortable">LSPortable</a>, встроит с помощью него свой Xposed-модуль в выбранное приложение, затем предложит установить/переустановить его. Переустановка сотрёт все данные приложения. Работоспособность перехватов или самого приложения после патча не гарантируется.]]></string>
+<a href="https://github.com/Omegaplexx/LSPortable">LSPortable</a> позволяет встраивать Xposed-модули в приложения без необходимости получать root или устанавливать LSPatch.<br><br>Happwner скачает LSPortable, пропатчит выбранное приложение и отобразит диалог установки. Если оригинальное приложение уже установлено, вам будет сначала предложено удалить его.<br><br>Работоспособность Xposed-перехватов или самого приложения после патча не гарантируется.]]></string>
 	<string name="msg_patch_download_failed">Не удалось скачать %1$s, проверьте подключение</string>
 	<string name="dialog_title_patch_installed">Приложение установлено</string>
 	<string name="msg_patch_install_failed">Не удалось установить: %1$s</string>
@@ -132,7 +133,7 @@ Happwner скачает <a href="https://github.com/Omegaplexx/LSPortable">LSPor
 
 	<string name="setting_header_other">Другое</string>
 	<string name="setting_advanced">Продвинутый режим</string>
-	<string name="setting_advanced_desc">Поддержка Идентичностей и тонкой настройки запроса подписок</string>
+	<string name="setting_advanced_desc">Поддержка Идентичностей и тонкая настройка запроса подписок</string>
 
 	<string name="notif_action_hide">Скрыть</string>
 	<string name="notif_action_disconnect">Отключить</string>
@@ -186,7 +187,7 @@ Happwner скачает <a href="https://github.com/Omegaplexx/LSPortable">LSPor
 	<string name="msg_companion_info"><![CDATA[Некоторые VPN-провайдеры передают подписку из браузера/бота напрямую в навязываемое приложение, не позволяя открыть настоящую ссылку в Happwner.<br><br><a href="https://github.com/Omegaplexx/Happanion">Happanion</a> устанавливается вместо навязываемого приложения, принимает ссылку и передаёт её в Happwner. Если заменяемое приложение уже установлено, вам будет сначала предложено удалить его.]]></string>
 
 	<string name="setting_monet_accent">Monet</string>
-	<string name="setting_monet_accent_desc">Динамический цвет на основе обоев главного экрана</string>
+	<string name="setting_monet_accent_desc">Динамический цвет на основе обоев рабочего стола</string>
 
 	<string name="ua_select_title">Выбор User-Agent</string>
 	<string name="hint_model">Модель</string>
@@ -212,9 +213,7 @@ Happwner скачает <a href="https://github.com/Omegaplexx/LSPortable">LSPor
 	<string name="advanced_import_msg">Эта ссылка содержит дополнительные параметры запроса подписки. Перейти в продвинутый режим?</string>
 	<string name="ua_prefer_subscription">User-Agent из подписки</string>
 	<string name="ua_prefer_subscription_info_title">User-Agent VPN-провайдера</string>
-	<string name="ua_prefer_subscription_info_msg"><![CDATA[Некоторые провайдеры отправляют вместе с подпиской ещё и User-Agent, необходимый для получения полного списка серверов. Happwner автоматически повторяет запрос подписки, используя ожидаемый провайдером User-Agent.
-	<br><br>
-	Не рекомендуется отключать эту функцию.]]></string>
+	<string name="ua_prefer_subscription_info_msg"><![CDATA[Некоторые провайдеры отправляют вместе с подпиской ещё и User-Agent, необходимый для получения полного списка серверов. Happwner автоматически повторяет запрос подписки, используя ожидаемый провайдером User-Agent.<br><br>Не рекомендуется отключать эту функцию.]]></string>
 
 	<string name="cd_clear_history">Очистить историю</string>
 	<string name="cd_paste_link">Вставить ссылку</string>
