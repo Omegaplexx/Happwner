@@ -1,51 +1,55 @@
+<h1 align="center">
+	<img src="https://github.com/user-attachments/assets/93bc69a7-82b3-44b3-a577-52d6b56edc51" width="15%" /> <br>
+	Happwner
+</h1>
+
+<h3 align="center">
+Forced to use Happ? Let's fix that.
+</h3>
+
+<p align="center">
+An Android app for exporting subscriptions from the proprietary proxy utilities into any VPN clients.
+</p>
+
 <p align="center">
   <b>English</b> |
   <a href="README_RU.md">Русский</a>
 </p>
 
-# Happwner
-
-<div align="center">
-<img width="100" height="100" alt="Happwner icon" src="https://github.com/user-attachments/assets/93bc69a7-82b3-44b3-a577-52d6b56edc51" /><br><br>
-
-An Android app for exporting encrypted subscriptions from the proxy utilities [Happ](https://play.google.com/store/apps/details?id=com.happproxy), [v2RayTun](https://play.google.com/store/apps/details?id=com.v2raytun.android) and [INCY](https://play.google.com/store/apps/details?id=llc.itdev.incy) into any VPN apps (NekoBox, v2rayNG, Hiddify, and similar).
-
-<details>
-<summary>Show screenshots</summary>
+<p>
+<details align="center">
+<summary>Screenshots</summary>
 <div>
-<img src="https://github.com/user-attachments/assets/11e8ce9d-02d6-4c9f-943d-d94277290ab8" width="30%" />
-<img src="https://github.com/user-attachments/assets/b91e0269-4175-4111-b439-9972d13a0529" width="30%" />
-<img src="https://github.com/user-attachments/assets/8c71d7e2-112b-445f-b1e5-53c30eaa7a74" width="30%" />
-<img src="https://github.com/user-attachments/assets/f339409c-5505-49a3-9a2c-b7aa8a2837fe" width="30%" />
-<img src="https://github.com/user-attachments/assets/c37acc91-86d3-401b-abd4-eba543a424a3" width="30%" />
-<img src="https://github.com/user-attachments/assets/4d943fcf-a480-4396-9eb6-81b1235ae779" width="30%" />
-<img src="https://github.com/user-attachments/assets/3293a5a3-aa3e-4d57-a719-ce6cdb1ce4f8" width="30%" />
+<img src="https://github.com/user-attachments/assets/a025a553-1da5-4fad-9e73-a25ef8297c79" width="30%" />
+<img src="https://github.com/user-attachments/assets/750fba76-7e87-478d-b047-60ef2940ce0b" width="30%" />
+<img src="https://github.com/user-attachments/assets/bf9551c0-78c1-4be8-b992-2208a1c8c004" width="30%" />
+<img src="https://github.com/user-attachments/assets/728c1d22-d652-483d-a931-9cfe96663920" width="30%" />
+<img src="https://github.com/user-attachments/assets/eecf7803-5c85-4b91-8b05-12bd2da3bc7d" width="30%" />
+<img src="https://github.com/user-attachments/assets/0bfeb870-087b-40d7-a46f-37c8e87afb6d" width="30%" />
+<img src="https://github.com/user-attachments/assets/14f41fc2-65d6-42b5-91ae-0b2942a09925" width="90%" />
+<img src="https://github.com/user-attachments/assets/4947df25-3ace-4138-b9d0-83d9b3e09196" width="90%" />
+<img src="https://github.com/user-attachments/assets/78cac70e-d967-435e-9ab7-047fe8ff8b1f" width="30%" />
+<img src="https://github.com/user-attachments/assets/50e868aa-a510-41de-904c-8cb6bf99f16c" width="30%" />
+<img src="https://github.com/user-attachments/assets/cac1bc89-cca2-48f8-9973-f31bbd8cace2" width="30%" />
 </div>
 </details>
 </div>
-
-<div align="center">
-
-**Happwner** | [hpwnr](https://github.com/Omegaplexx/hpwnr)
-
-</div>
+</p>
 
 ## Quick start
 
-1. Install the APK from [Releases](https://github.com/Omegaplexx/Happwner/releases) — Android 5.0 and above is supported
-2. Paste a `crypt` link into the URL field on the main screen and tap the key icon
-3. Enter any HWID, pick one of the built-in User-Agents and tap "Profiles" — the app will show configurations ready to be moved into your VPN client
+1. Install the APK from [Releases](https://github.com/Omegaplexx/Happwner/releases) — **Android 5.0+** is supported
+2. Paste a `crypt` link into the URL field and tap the key icon
+3. Generate an HWID, pick one of the built-in User-Agents and tap *Profiles*
+
+The app will show configurations ready to be moved into your VPN client
 
 ## Features
 
-**Happwner** extracts clean VPN configurations and transfers them into any app. You do not need to install Happ.
-
 * **Link decryption**. Supported formats:
-  * Happ: `crypt5` (new/old), `crypt4`, `crypt3`, `crypt2`, `crypt`
+  * Happ: `crypt5` (salted/legacy), `crypt4`, `crypt3`, `crypt2`, `crypt`
   * v2RayTun: `crypt3`, `crypt4`, `key3`
   * INCY: `crypt1`
-
-  No internet connection required
 
 * **Subscription decryption**. If a provider encrypted their profiles with `key[01-90]` key built into Happ, the app will automatically decrypt them
 * **HWID spoofing**. Allows bypassing device limits and restoring access to subscriptions after changing devices
@@ -55,61 +59,65 @@ An Android app for exporting encrypted subscriptions from the proxy utilities [H
 
 ## Profile conversion
 
-Happ providers serve profiles as Xray JSON, which not every client understands. Happwner can "translate" those configs into one of three formats: sing-box JSON, Mihomo YAML, URI deeplinks.
+Happ providers serve profiles as Xray JSON, which not every client supports. Happwner can "translate" those configs into one of three formats:
+1. sing-box JSON
+2. Mihomo YAML
+3. URI deeplinks
 
 The mode is chosen separately for two cases:
-* **Profiles** — for requesting configurations inside Happwner itself
+* **Profiles** — for requesting profiles inside Happwner itself
 * **Subscription** — when another app requests them through the Bridge
 
-Some Xray features have no equivalents in other formats, so not every profile can be converted. Unsupported profiles are skipped. The full list of limitations is in [conversion_limitations.md](conversion_limitations.md).
+Some Xray features have no equivalents in other formats, so not every profile can be converted. Unsupported profiles are skipped. Learn more in [conversion_limitations.md](conversion_limitations.md).
 
-## Alternative decryption methods
+## Extras
 
-For the rare cases where Happwner cannot decrypt a link on its own. All of them require extra steps on your side and do not guarantee a result.
+An alternative ways to get the original subscription URLs. All of them require additional steps on your part and do not guarantee a result.
 
 ### [Happanion](https://github.com/Omegaplexx/Happanion)
 
-An **experimental** companion app that installs instead of Happ from Google Play (com.happproxy). Decrypts `happ://crypt5` without keys using the Happ code and force browser intent links into other apps. May be unstable.
+Some VPN providers send subscriptions from the browser or bot directly to the forced app, making it impossible to pass the link to Happwner via the system *Open With* dialog. Happanion installs **instead of** the forced app and redirects the subscription URL to Happwner.
 
 ### Xposed
 
-* **Link interception**. Useful if the target app encrypts or hides the link it fetches profiles from
-* **HWID spoofing inside apps** marked as targets in the Xposed manager
-* **Passing intent links to Happwner**. Open the "Open With" dialog when importing an intent link into the target app
+Used mainly to intercept links. Features:
+
+* **Link interception**. An alternative way to decrypt subscription links if Happwner doesn't support it natively
+* **HWID spoofing** inside target apps
 * **Access to encrypted subscriptions' profiles**. Happ and v2RayTun only. Forces profile parameters to be shown and allows exporting configs even when the subscription is encrypted
 * **Quick Happwner access** via a three-finger tap while a target app is open
 
-#### With Root
+#### Installation
 
-1. Install Happwner and the target app (Happ, v2RayTun, INCY, or another one)
+##### Root
+
+1. Install Happwner and the target app
 2. Enable Happwner in your Xposed manager and select the scope
 3. Restart Happwner and the selected apps
 
-#### Without Root
+##### No Root
 
 1. Install Happwner and the target app
-2. In Happwner: *Settings → Xposed → Patcher → Your target → Patch*
-
-Patching is performed using [LSPortable](https://github.com/Omegaplexx/LSPortable).
+2. In Happwner: *Settings → Xposed → Patcher → Your target → Patch*. Patching is performed using [LSPortable](https://github.com/Omegaplexx/LSPortable).
 
 ## Why Happwner?
 
-To give users control over their subscriptions again, improve service transparency, and protect themselves from dishonest resellers.
+To give users control over their subscriptions again, improve service transparency, and protect them from dishonest resellers. You should always know who you're trusting with your traffic and which servers it passes through.
 
-**Happ** is not just a VPN app, but part of a commercial ecosystem aimed at VPN providers. It gives them extended capabilities by introducing restrictions for users.
+**Happ is not just a VPN app**, it's part of a commercial ecosystem built for VPN providers. It gives them extended capabilities by introducing restrictions for users.
 
-* Encrypted links (`happ://crypt5`) force you to install Happ, hide the real subscription URL, and block you from seeing server addresses. You will not know which server you are trusting all of your traffic to, or where it came from. It all comes down to the provider's honesty
+* Encrypted links (`happ://crypt5`) force you to install Happ, hide the real subscription URL, and block you from seeing server addresses
 * The hardware identifier (HWID) tightly binds a purchased subscription to a specific device
 * The lack of advanced settings in Happ makes it impossible to hide traffic from questionable providers using proxy chains
-* If a [ProviderID](https://www.happ.su/main/ru/dev-docs/provider-id) is embedded into a `crypt5` link, the app will once a day compare the subscription domain hash, app version, and OS version against the data specified in the seller's dashboard on [happ-proxy.com](https://happ-proxy.com)
-* A seller who added a **ProviderID** to an encrypted link gains the ability to [remotely manage the application](https://www.happ.su/main/ru/dev-docs/app-management) without user interaction — force HWID transmission, substitute the subscription URL, disable proxy authentication, and so on:
+* If a [Provider ID](https://www.happ.su/main/ru/dev-docs/provider-id) is embedded into a `crypt5` link, the app will once a day compare the subscription domain hash, app version, and OS version against the data specified in the seller's dashboard on [happ-proxy.com](https://happ-proxy.com)
+* A seller who added a **Provider ID** to an encrypted link gains the ability to [remotely manage the application](https://www.happ.su/main/ru/dev-docs/app-management) without user interaction — force HWID transmission, substitute the subscription URL, disable proxy authentication, and so on:
 
 <details>
-<summary>ProviderID capabilities</summary>
+<summary>Provider ID capabilities</summary>
 
 * Force-enable HWID transmission even if it is disabled in settings
-* Block manual User-Agent modification while still allowing remote changes
-* Manage local SOCKS and HTTP proxies by reconfiguring or disabling authentication
+* Block manual User-Agent changing while still allowing remote changes
+* Manage local SOCKS and HTTP proxies by reconfiguring or **disabling authentication**
 * Force users to connect to a specific server when launching Happ
 * Disable global routing in Happ
 * Configure application proxying by adding or removing exclusions
@@ -130,7 +138,7 @@ To give users control over their subscriptions again, improve service transparen
 
 ## Acknowledgements
 
-* **[slavrom21](https://github.com/21slavrom)** for his invaluable contribution to the project (and most of the hard work): reverse-engineering Happ to decrypt profiles and to make Happanion work, refactoring the converters, profile access via Xposed, new animations, Monet support, and many other improvements.
+* **[slavrom21](https://github.com/21slavrom)** for his invaluable contribution to the project (and most of the hard work): reverse-engineering Happ, refactoring the converters, new animations, Monet support, and many other improvements.
 
 ## Terms of Use
 
